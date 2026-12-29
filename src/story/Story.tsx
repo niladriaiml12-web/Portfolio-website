@@ -59,7 +59,9 @@ export function Story({ days }: { days: Activity }) {
         if (dead) return made?.dispose();
         scene = made;
         setReady(true);
-        if (still.current) still.current.src = "/video/placard.jpg";
+        const img = new Image();
+        img.src = "/video/placard.jpg";
+        img.decode().then(() => still.current && (still.current.src = img.src)).catch(() => {});
       })
       .catch((e) => {
         console.error("The 3D wall could not start, showing the plain page instead.", e);
@@ -77,13 +79,13 @@ export function Story({ days }: { days: Activity }) {
       if (show || heroOn) {
         const v = video.current!;
         hero.current!.style.visibility = show ? "" : "hidden";
-        hero.current!.style.opacity = String(1 - ease((h - 0.5) / 0.5));
+        hero.current!.style.opacity = String(0.999 - 0.999 * ease((h - 0.5) / 0.5));
         media.current!.style.transform = `scale(${1 + h * 1.5})`;
         words.current!.style.opacity = String(1 - clamp((s - 0.12) / 0.3));
         words.current!.style.transform = `translateY(${-clamp(s / 0.5) * 60}px)`;
         words.current!.style.pointerEvents = s > 0.3 ? "none" : "";
-        still.current!.style.opacity = String(clamp((h - 0.02) * 6));
-        const run = h < 0.2 && wantPlay.current && !film.paused;
+        still.current!.style.opacity = String(0.01 + clamp((h - 0.02) * 6) * 0.99); // never fully off, so it is ready when the zoom starts
+        const run = show && wantPlay.current && !film.paused;
         if (v.src && run === v.paused) run ? v.play().catch(() => {}) : v.pause();
         heroOn = show;
       }

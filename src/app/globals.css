@@ -43,6 +43,7 @@ button,input,textarea{font:inherit;color:inherit}
 /* top bar */
 .bar{display:flex;align-items:center;gap:24px;padding:22px var(--side);color:var(--chalk);font:500 20px/1 var(--din);z-index:40}
 .bar.top{position:fixed;inset:0 0 auto}
+.bar.top::before{content:"";position:absolute;inset:0 0 -26px;z-index:-1;pointer-events:none;background:linear-gradient(#070606f0 30%,transparent)}
 .bar a{text-decoration:none}
 .brand{font-weight:700;font-size:24px;padding:10px 0;white-space:nowrap}
 .menu{margin-left:auto;display:flex;align-items:center;gap:clamp(18px,1.9vw,36px)}
@@ -91,7 +92,8 @@ html:not(.film) .pause{display:none}
 .film .loading{display:block;position:absolute;left:0;right:0;top:48%;text-align:center;color:var(--soft)}
 .film .hero{position:absolute;inset:0;min-height:0;height:100vh;height:100svh;background:none;overflow:visible}
 .film .media,.film .hero-grade{bottom:auto;height:100vh;height:100lvh}
-.film .media{will-change:transform}
+.film .media,.film .media img{will-change:transform,opacity}
+.film .phone,.film .statement{will-change:transform}
 .film .plain-only{display:none}
 .film .stops{position:absolute;inset:0 0 auto;height:100vh;height:100svh;max-width:none;padding:0;margin:0;pointer-events:none}
 .film .stop{position:absolute;inset:auto 0 0;padding:0 var(--side) 34px;border:0;display:flex;align-items:flex-end;justify-content:flex-end;opacity:0;transition:opacity .35s}
@@ -220,6 +222,24 @@ html:not(.film) .pause{display:none}
   .screen li{border:0}.screen li>*{flex-direction:column;gap:7px;font-size:17px;padding:12px 0}
   .statement{transform:rotate(-.4deg);padding:24px 20px}
   .statement .links .btn{flex:1 1 150px;padding:11px 10px;font-size:19px;white-space:nowrap}
+}
+/* low laptop screens: everything on the contact desk fits in one view */
+@media (min-width:1101px) and (max-height:860px){
+  .contact{padding-top:84px;padding-bottom:26px}
+  .screen{padding:20px 22px 12px}
+  .screen img{width:78px;height:78px;margin-bottom:8px}
+  .who{font-size:31px}.what{margin:4px 0 12px}
+  .screen .btn{min-height:52px;font-size:20px;margin-bottom:8px}
+  .screen li>*{padding:7px 4px;font-size:21px}.screen li small{font-size:16px}
+  .phone{width:min(100%,340px)}
+  .statement{padding:24px 34px}
+  .statement fieldset{margin-top:12px}.statement legend{margin-bottom:8px}
+  .statement>label{margin-top:12px}
+  .statement textarea{height:92px}
+  .statement .links{margin-top:16px}
+  .polaroid{flex-basis:190px}
+  .sticky{flex-basis:136px;font-size:19px}
+  .closing h2{font-size:clamp(46px,5.2vw,84px)}
 }
 /* tall screens: the picture is in the upper half, the words are below it. Same rule as in three/scene.ts */
 @media (max-aspect-ratio:85/100){

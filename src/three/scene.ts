@@ -16,6 +16,13 @@ export type Scene = {
 const U = 0.01; // board pixels to 3D units
 const LAYER = { title: 0.02, print: 0.06, paper: 0.2, note: 0.24 };
 const LEVEL = { deep: 0.045, under: 0.14, over: 0.36 };
+// Soft shadows with four fixed samples. The library's own version turns its samples at random for every pixel,
+// which costs small graphics chips almost half of each frame. If a later version of three changes, its own version stays.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;\s+shadow = \([\s\S]*?vogelDiskSample\( 4, 5[\s\S]*?\* 0\.2;/,
+  `shadow = 0.25 * (${["-.35,-.9", ".9,-.35", ".35,.9", "-.9,.35"].map((o) => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${o} ) * radius, shadowCoord.z ) )`).join(" + ")});`,
+);
+
 const nextTurn = () => new Promise((r) => setTimeout(r));
 
 const loadImage = (src: string) =>
@@ -53,8 +60,9 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
   scene.add(new THREE.HemisphereLight("#c9d4e2", "#5b4a4a", 1.35));
   const key = new THREE.DirectionalLight("#fff3e2", 2.05);
   key.castShadow = true;
-  key.shadow.mapSize.setScalar(small ? 1024 : 2048);
-  key.shadow.radius = 3.2;
+  key.shadow.mapSize.setScalar(small ? 1024 : 1536);
+  key.shadow.radius = 1.4;
+  key.shadow.autoUpdate = false;
   key.shadow.bias = -0.0012;
   scene.add(key, key.target);
   const red = new THREE.PointLight("#ff1a26", 9, 8, 1.7);
@@ -237,7 +245,7 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
   scene.add(motes);
 
   // ---- drawing one frame ----
-  let aspect = 1, phone = false, time = 0, px = 0, py = 0, slow = 0, seen = 0;
+  let aspect = 1, phone = false, time = 0, px = 0, py = 0, slow = 0, seen = 0, lastS = -1, lastX = 0, lastY = 0, still = 0;
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
@@ -253,13 +261,17 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
   const frame: Scene["frame"] = (s, dt, pointer) => {
     time += dt / 1000;
     // if this computer is too slow for the full sharpness, lower it once or twice
-    if (dt < 200 && ++seen > 30) {
+    if (s > 1.1 && dt < 90 && ++seen > 30) {
       slow = slow * 0.96 + dt * 0.04;
-      if (slow > 25 && seen > 110 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); seen = 0; slow = 0; resize(); }
+      if (slow > 22 && seen > 140 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); seen = 0; slow = 0; resize(); }
     }
     const follow = 1 - Math.exp(-dt / 220);
     px += (pointer.x - px) * follow;
     py += (pointer.y - py) * follow;
+    const calm = Math.abs(s - lastS) + Math.abs(px - lastX) + Math.abs(py - lastY) < 0.00004;
+    if (!calm || still < 3) key.shadow.needsUpdate = true; // nothing moves: the shadows can stay as they are
+    still = calm ? still + 1 : 0;
+    [lastS, lastX, lastY] = [s, px, py];
     const v = viewAt(s, aspect, phone, canvas.clientHeight);
     rig.rotation.set(THREE.MathUtils.degToRad(-v.rx + py * 2.4), THREE.MathUtils.degToRad(v.ry + px * 3.4), 0);
     world.position.set(-v.x, -v.y, 0);
@@ -341,6 +353,12 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
     renderer.dispose();
   }
   await renderer.compileAsync(scene, camera);
+  if (isDead()) return cleanup(), null;
+  // draw the first and the last view once, hidden behind the video, so the first scroll doesn't stutter
+  for (const s of [14, 0.5]) {
+    frame(s, 16, { x: 0, y: 0 });
+    await nextTurn();
+  }
   if (isDead()) return cleanup(), null;
   return { frame, resize, pick, dispose: cleanup };
 }

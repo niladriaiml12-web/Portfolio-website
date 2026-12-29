@@ -20,7 +20,7 @@ export default function Layout({ children, modal }: { children: ReactNode; modal
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: film }} />
-        <link rel="preload" href="/fonts/BarlowSemiCondensed700.woff2" as="font" type="font/woff2" crossOrigin="" />
+        
       </head>
       <body>
         {children}
