@@ -11,6 +11,7 @@ import type { Scene } from "@/three/scene";
 import { Contact } from "@/ui/Contact";
 import { Nav } from "@/ui/Nav";
 import { Shot } from "@/ui/Shot";
+import { createAir } from "./air";
 import { film } from "./film";
 import { ANCHORS, ARRIVE, clamp, DESK, DIVE, ease, LEAVE, STORY_SCREENS } from "./timeline";
 
@@ -19,7 +20,7 @@ const isFilm = () => document.documentElement.classList.contains("film");
 
 export function Story({ days }: { days: Activity }) {
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-  const hero = useRef<HTMLElement>(null), media = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), still = useRef<HTMLImageElement>(null), words = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLElement>(null), media = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), still = useRef<HTMLImageElement>(null), words = useRef<HTMLDivElement>(null), haze = useRef<HTMLCanvasElement>(null);
   const [active, setActive] = useState("");
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(true);
@@ -42,15 +43,20 @@ export function Story({ days }: { days: Activity }) {
   useEffect(() => {
     const v = video.current!;
     const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (saveData || !isFilm()) return setPlaying(false);
+    if (saveData || !isFilm()) return; // the still picture stays
     v.src = innerWidth * Math.min(devicePixelRatio, 2) >= 1600 ? "/video/intro-1440.mp4" : "/video/intro-1080.mp4";
-    v.play().catch(() => setPlaying(false));
+    v.play().catch((e: Error) => {
+      if (e.name !== "NotAllowedError") return;
+      wantPlay.current = false; // this browser only plays after a click on the play button
+      setPlaying(false);
+    });
   }, []);
 
   useEffect(() => {
     if (!isFilm()) return;
     let dead = false, scene: Scene | null = null, raf = 0, last = 0, s = -1, H = stage.current!.offsetHeight, heroOn = true, on = -2, nav = "";
     const pointer = { x: 0, y: 0 };
+    const air = createAir(haze.current!);
     const stops = [...stage.current!.querySelectorAll<HTMLElement>(".stop")];
 
     import("@/three/scene")
@@ -87,6 +93,7 @@ export function Story({ days }: { days: Activity }) {
         still.current!.style.opacity = String(0.01 + clamp((h - 0.02) * 6) * 0.99); // never fully off, so it is ready when the zoom starts
         const run = show && wantPlay.current && !film.paused;
         if (v.src && run === v.paused) run ? v.play().catch(() => {}) : v.pause();
+        if (show) air?.frame(dt, h, pointer, wantPlay.current);
         heroOn = show;
       }
       // the words of each stop
@@ -114,6 +121,7 @@ export function Story({ days }: { days: Activity }) {
       const at = scrollY / H, was = H;
       H = stage.current!.offsetHeight;
       scene?.resize();
+      air?.resize();
       if (H !== was) window.scrollTo({ top: at * H, behavior: "instant" });
     };
     const onMove = (e: PointerEvent) => {
@@ -148,13 +156,15 @@ export function Story({ days }: { days: Activity }) {
       area.removeEventListener("focusin", onFocus);
       pic.removeEventListener("click", onClick);
       scene?.dispose();
+      air?.dispose();
     };
   }, [days, goTo, router]);
 
   const toggle = () => {
     const v = video.current!;
-    wantPlay.current = v.paused;
-    v.paused ? v.play().catch(() => {}) : v.pause();
+    const on = (wantPlay.current = !wantPlay.current);
+    setPlaying(on);
+    if (v.src) on ? v.play().catch(() => {}) : v.pause();
   };
 
   return (
@@ -169,10 +179,11 @@ export function Story({ days }: { days: Activity }) {
 
             <section className="hero" ref={hero}>
               <div className="media" ref={media}>
-                <video ref={video} poster="/video/poster.jpg" muted loop playsInline preload="auto" aria-label={`${profile.name} holding a name board in a police line-up`} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
+                <video ref={video} poster="/video/poster.jpg" muted loop playsInline preload="auto" aria-label={`${profile.name} holding a name board in a police line-up`} />
                 {/* a sharper still for the zoom. It loads after everything else */}
                 <img ref={still} alt="" />
               </div>
+              <canvas className="air" ref={haze} aria-hidden="true" />
               <div className="hero-grade" aria-hidden="true" />
               <div className="hero-words" ref={words}>
                 <h1>{profile.headline}</h1>

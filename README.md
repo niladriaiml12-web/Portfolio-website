@@ -55,6 +55,10 @@ Everything you may want to change is in `src/content`. Save the file and the wal
 
 If you change a `slug`, rename the photo folder too. A fourth project goes at the end of the list: it gets its own page and appears under "Next cases" on the wall.
 
+### Make the opening effects stronger or softer
+
+The lamp, smoke, red glow and dust over the video are drawn in code. Their strengths are the four numbers in `LOOK`, at the top of `src/story/air.ts`. Use 0 to turn one off.
+
 ### Show real GitHub activity
 
 Copy `.env.example` to `.env.local` and put a GitHub token in it. On Vercel, add `GITHUB_TOKEN` under Environment Variables. Never put the token in any other file.
