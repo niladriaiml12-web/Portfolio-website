@@ -10,21 +10,21 @@ export const profile = {
 
   // "Statement of the suspect", one string per paragraph. Keep it to three short ones.
   statement: [
-    "Yes, it was me. I build AI and machine learning projects, and I build the web apps people use them through.",
-    "I like to do the whole job: the screen, the server, the database and the model behind it.",
-    "You will find my work on this board. Follow the red thread.",
+    "Yes, it was me. I'm a third-year B.Tech student in AI and machine learning, in Kolkata.",
+    "I build multi-agent AI systems, machine learning models and the full-stack apps people use them through.",
+    "Two of my projects won prizes. The proof is on this board. Follow the red thread.",
   ],
 
   // Contact
-  whatsapp: "", // country code + number, digits only. Example: "919876543210"
-  email: "",
-  instagram: "", // username only, without @
-  linkedin: "", // full address of your profile
+  whatsapp: "917063018777", // country code + number, digits only. Example: "919876543210"
+  email: "nsaha2109@gmail.com",
+  instagram: "_niladri_saha_", // username only, without @
+  linkedin: "https://www.linkedin.com/in/niladri-saha-5ba45b31b", // full address of your profile
   github: "niladriaiml12-web", // username only
 
   // Put the PDF in the /public folder and write its name here. Example: "resume.pdf"
-  resumePdf: "",
+  resumePdf: "Niladri-Saha-Resume.pdf",
 
   // Your website address once it is online. Example: "https://niladri.dev"
-  siteUrl: "",
+  siteUrl: "https://portfolio-website-six-gamma-42.vercel.app",
 };

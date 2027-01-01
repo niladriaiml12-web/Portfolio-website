@@ -16,7 +16,7 @@ export function CaseFile({ slug, overWall = false }: { slug: string; overWall?: 
   const i = projects.findIndex((p) => p.slug === slug), p = projects[i];
   if (!p) return null;
   const prev = projects[(i + projects.length - 1) % projects.length], next = projects[(i + 1) % projects.length];
-  const extra = p.photos.length ? p.photos.slice(1).map((_, n) => n + 1) : [1, 2];
+  const extra = p.photos.slice(1).map((_, n) => n + 1);
   return (
     <main className="desk file">
       <nav className="bar" aria-label="Case files">
@@ -31,8 +31,7 @@ export function CaseFile({ slug, overWall = false }: { slug: string; overWall?: 
         <div className="sheet left">
           <h1>{p.title}</h1>
           <p className="lead">{p.summary}</p>
-          <Shot project={p} index={0} />
-          <p className="pen">{p.photos[0]?.caption ?? "Sample picture. Add yours here."}</p>
+          {p.photos[0] ? <><Shot project={p} index={0} /><p className="pen">{p.photos[0].caption}</p></> : <p className="pen">Photos are on their way.</p>}
           <div className="links">
             <Out href={p.links.live} label="Open the live site" kind="dark" />
             <Out href={p.links.code} label="See the code" kind="line" />
@@ -42,7 +41,7 @@ export function CaseFile({ slug, overWall = false }: { slug: string; overWall?: 
               {extra.map((n) => (
                 <li key={n}>
                   <Shot project={p} index={n} />
-                  <p className="pen">{p.photos[n]?.caption ?? `Photo ${n + 1} goes here`}</p>
+                  <p className="pen">{p.photos[n].caption}</p>
                 </li>
               ))}
             </ul>
@@ -54,7 +53,7 @@ export function CaseFile({ slug, overWall = false }: { slug: string; overWall?: 
           <p>{p.problem}</p>
           <h2>What I did</h2>
           <p>{p.work}</p>
-          <h2>How it fits together</h2>
+          {p.stack.length > 0 && <h2>How it fits together</h2>}
           <div className="stack">
             {p.stack.map((s, n) => (
               <Fragment key={s.name}>

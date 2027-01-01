@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
-import { certificates, history } from "@/content/history";
+import { awards, history } from "@/content/history";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
 import { skillGroups } from "@/content/skills";
@@ -239,14 +239,14 @@ export function Story({ days }: { days: Activity }) {
                   <h2>Where he’s been</h2>
                   <dl>
                     {history.map((h) => <div key={h.title}><dt>{h.title}</dt><dd>{h.lines.join(". ")}</dd></div>)}
-                    <div><dt>Certificates</dt><dd>{certificates.join(", ")}</dd></div>
+                    <div><dt>Awards</dt><dd>{awards.join(". ")}</dd></div>
                   </dl>
                 </div>
               </section>
               <section className="stop" id="record">
                 <div className="words">
                   <h2>Caught on record</h2>
-                  <p>{live.sample ? "A sample of my GitHub activity." : `${live.total.toLocaleString("en")} GitHub contributions in the last nine months.${live.push ? ` Last push: ${live.push.repo}, ${live.push.day}.` : ""}`}{leetcode.sample ? " The LeetCode log is a sample for now." : " Problems solved on LeetCode are next to it."}</p>
+                  <p>{live.sample ? "A sample of my GitHub activity." : `${live.total.toLocaleString("en")} GitHub contributions in the last nine months.${live.push ? ` Last push: ${live.push.repo}, ${live.push.day}.` : ""}`}{leetcode.sample ? "" : " Problems solved on LeetCode are next to it."}</p>
                   {profile.github && <p><a href={`https://github.com/${profile.github}`}>{profile.github} on GitHub</a></p>}
                 </div>
               </section>

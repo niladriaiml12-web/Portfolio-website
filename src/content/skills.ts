@@ -1,15 +1,19 @@
 // WHAT YOU WORK WITH. Only list what you could explain in an interview.
 
 export const skills = {
-  frontend: ["React", "JavaScript", "HTML", "CSS", "Tailwind", "Three.js"],
-  backend: ["Node.js", "Express", "Python", "FastAPI", "REST APIs", "Sign-in and roles"],
-  databases: ["MongoDB", "PostgreSQL", "MySQL"],
-  ai: ["Python", "PyTorch", "scikit-learn", "Pandas", "OpenCV", "LLM apps"],
+  frontend: ["JavaScript", "React", "HTML", "CSS", "Bootstrap"],
+  backend: ["Python", "Java", "C and C++", "Django", "Flask", "FastAPI"],
+  databases: ["SQL", "PostgreSQL", "Neo4j", "Vector databases"],
+  ai: ["Machine learning", "Deep learning", "NLP", "RAG", "LLM APIs", "Multi-agent systems"],
+  tools: ["Git", "GitHub", "Docker", "Jupyter"],
+  spoken: ["Bengali", "Hindi", "English"],
 };
 
 export const skillGroups = [
-  { name: "Front end", items: skills.frontend },
-  { name: "Back end", items: skills.backend },
-  { name: "Databases", items: skills.databases },
   { name: "AI and machine learning", items: skills.ai },
+  { name: "Languages and back end", items: skills.backend },
+  { name: "Front end", items: skills.frontend },
+  { name: "Databases", items: skills.databases },
+  { name: "Tools", items: skills.tools },
+  { name: "Spoken languages", items: skills.spoken },
 ];

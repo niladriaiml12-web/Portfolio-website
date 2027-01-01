@@ -1,9 +1,9 @@
-// WHERE YOU'VE BEEN. Three stops on the map, oldest first. Two short lines each.
+// WHERE YOU'VE BEEN. Three stops on the map, oldest first. Two or three short lines each.
 
 export const history = [
-  { title: "Education", lines: ["Degree and college", "Start year to end year"] },
-  { title: "First role", lines: ["Internship or freelance", "What you shipped there"] },
-  { title: "Now", lines: ["Current role or study", "Open to work"] },
+  { title: "B.Tech, AI and ML", lines: ["Guru Nanak Institution of Technology, Kolkata", "2024 to 2028"] },
+  { title: "Data intern", lines: ["Khulaasman, Konnagar", "Data analysis, voluntary", "Apr to Jul 2025"] },
+  { title: "Now", lines: ["Third-year student", "Kolkata, India", "Open to work"] },
 ];
 
-export const certificates = ["Course or award", "Course or award", "Course or award"];
+export const awards = ["Best AI/ML Track winner, Innofusion3.O", "Runner-up, Hackolution 2026"];

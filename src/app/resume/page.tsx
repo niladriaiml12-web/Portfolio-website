@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { certificates, history } from "@/content/history";
+import { awards, history } from "@/content/history";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
 import { skillGroups } from "@/content/skills";
@@ -30,7 +30,7 @@ export default function Resume() {
             <li key={p.slug}>
               <h3><Link href={`/projects/${p.slug}`}>{p.title}</Link></h3>
               <p>{p.type}. {p.summary}</p>
-              <p className="small">{p.stack.map((s) => s.name).join(", ")}</p>
+              {p.stack.length > 0 && <p className="small">{p.stack.map((s) => s.name).join(", ")}</p>}
             </li>
           ))}
         </ul>
@@ -39,7 +39,7 @@ export default function Resume() {
         <h2>History</h2>
         <ul className="rows">
           {[...history].reverse().map((h) => <li key={h.title}><h3>{h.title}</h3><p>{h.lines.join(". ")}</p></li>)}
-          <li><h3>Certificates</h3><p>{certificates.join(", ")}</p></li>
+          <li><h3>Awards</h3><p>{awards.join(". ")}</p></li>
         </ul>
       </article>
     </main>

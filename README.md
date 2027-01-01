@@ -21,9 +21,9 @@ Everything you may want to change is in `src/content`. Save the file and the wal
 | --- | --- |
 | `projects.ts` | Your projects: text, links, photos and tech stack |
 | `profile.ts` | Name, headline, statement, WhatsApp, email, Instagram, LinkedIn, résumé PDF |
-| `skills.ts` | Front end, back end, databases, AI |
-| `history.ts` | Education, first role, now, certificates |
-| `activity.ts` | LeetCode counts |
+| `skills.ts` | Languages, front end, databases, AI, tools |
+| `history.ts` | Education, first role, now, awards |
+| `activity.ts` | LeetCode counts. Until they are filled in, that card shows your tools |
 
 ### Fill in a project
 
@@ -35,7 +35,7 @@ Everything you may want to change is in `src/content`. Save the file and the wal
    links: { live: "https://my-project.com", code: "https://github.com/me/my-project" },
    ```
 
-4. Put your photos in `public/projects/project-1/` and list them. The first one goes on the wall. Wide pictures of about 1600 x 1000 work best. For a mobile app, use tall screenshots.
+4. Put your photos in `public/projects/<slug>/` and list them. The first one goes on the wall. Wide pictures of about 1600 x 1000 work best. For a mobile app, use tall screenshots.
 
    ```ts
    photos: [

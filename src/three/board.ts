@@ -6,7 +6,7 @@
 //   open cases| Record    | find him
 import { leetcode } from "@/content/activity";
 import type { Live } from "@/lib/github";
-import { certificates, history } from "@/content/history";
+import { awards, history } from "@/content/history";
 import { profile } from "@/content/profile";
 import { projects, type Project } from "@/content/projects";
 import { skills } from "@/content/skills";
@@ -148,7 +148,7 @@ export function buildBoard(img: Images, days: Activity) {
   print(2860, 1690, 620, 718, 0.6, photo("/wall/front.jpg"), { caption: `${profile.name}, front view`, capX: 30, curl: 0.03, lift: 0.07 });
   sheet(3900, 1450, 760, 1.2, [...h3("Statement of the suspect"), ...profile.statement.map((t, i) => p(t, i ? 20 : 0)), pen(profile.name, 84, 1, 34)]);
   note(3990, 2290, 300, 270, -4, "AI/ML and web. Works both sides.");
-  note(4340, 2330, 290, 250, 3, `Ask him about ${p1.title} first`, "red");
+  note(4340, 2330, 290, 250, 3, "Ask him about the prizes", "red");
   const s = pin(3170, 1706), sq = pin(2730, 1850, "white"), sl = pin(3620, 1860, "white"), st = pin(3930, 1476, "gold"), sIn = pin(2885, 2474), sBack = pin(3450, 2480);
   tie(s, sq, 0.06);
   tie(s, sl, 0.06);
@@ -232,7 +232,7 @@ export function buildBoard(img: Images, days: Activity) {
       c.restore();
     },
   });
-  sheet(5710, 130, 500, 1.4, [...h3("Back end"), p(skills.backend.join("\n"), 0)]);
+  sheet(5710, 130, 500, 1.4, [...h3("Languages, back end"), p(skills.backend.join("\n"), 0)]);
   const card = (x: number, y: number, rot: number, lift: number, lines: Line[]) =>
     sheet(x, y, 520, rot, lines, {
       pad: [26, 36, 20, 36], height: 330, lift, curl: 0.05,
@@ -286,7 +286,7 @@ export function buildBoard(img: Images, days: Activity) {
   }, { curl: 0.02 });
   const spots: [number, number, number, number][] = [[4990, 2120, 430, -2], [5480, 1790, 450, 1.6], [6000, 2150, 430, -1.4]];
   history.slice(0, 3).forEach((e, i) => sheet(...spots[i], [...h3(e.title, 8), p(e.lines.join("\n"), 0)], { pad: [30, 28, 26, 32] }));
-  sheet(6480, 1680, 570, 1.8, [...h3("Certificates"), p(certificates.slice(0, 5).join("\n"), 0), pen("Pick your best three.", 58, 0.95, 20)]);
+  sheet(6480, 1680, 570, 1.8, [...h3("Awards"), ...awards.slice(0, 4).map((a, i) => p(a, i ? 12 : 0)), pen("Two events, two prizes.", 58, 0.95, 20)]);
   note(6640, 2270, 300, 270, -4, "He never stops moving", "red");
   const e1 = pin(5200, 2120), e2 = pin(5700, 1794), e3 = pin(6210, 2152), ec = pin(6510, 1704, "gold");
   go(kOut, ec, 0.03);
@@ -330,7 +330,8 @@ export function buildBoard(img: Images, days: Activity) {
   const big = [leetcode.easy, leetcode.medium, leetcode.hard];
   const count = Math.max(...big) > 60; // too many for tally marks: write the numbers instead
   const lc = ["Easy", "Medium", "Hard"].flatMap((t, i): Line[] => [p(t, 4), count ? pen(String(big[i]), 72, 0.86) : { t: "", size: 62, lh: 1 }]);
-  sheet(3930, 2870, 700, 1.6, [...h3("LeetCode log"), ...lc, p(leetcode.sample ? "Sample tallies. The real counts go here." : "Problems solved so far.", 24)], {
+  if (leetcode.sample) sheet(3930, 2870, 700, 1.6, [...h3("Tools found at the scene"), pen(skills.tools.join("\n"), 78, 0.95)]);
+  else sheet(3930, 2870, 700, 1.6, [...h3("LeetCode log"), ...lc, p("Problems solved so far.", 24)], {
     over: (c) => { if (!count) big.forEach((n, i) => tally(c, n, 122 + 44 + i * 105.8)); },
   });
   const gh = tag(3930, 3700, -2, profile.github || "GitHub", "on GitHub");
@@ -344,7 +345,7 @@ export function buildBoard(img: Images, days: Activity) {
   const more = projects.slice(3);
   print(150, 2860, 760, 640, -2.4, photo("/wall/quarter.jpg", 0.1), { caption: "Seen holding his own case file", capX: 10 });
   title(1010, 2800, "Next cases", 1200);
-  const next = sheet(1040, 3060, 620, 1.4, [...h3("Still open"), ...(more.length ? more.slice(0, 5).map((m, i) => p(m.title, i ? 8 : 0)) : [p("The next project gets pinned right here.", 0)])]);
+  const next = sheet(1040, 3060, 620, 1.4, [...h3(more.length ? "Also on file" : "Still open"), ...(more.length ? more.slice(0, 5).map((m, i) => p(m.title, i ? 8 : 0)) : [p("The next project gets pinned right here.", 0)])]);
   note(1760, 3080, 300, 270, -4, "He is not done yet");
   note(1220, 3140 + next, 290, 250, 3, "Room for more", "bone");
   const c1 = pin(520, 2882), c2 = pin(1072, 3084);

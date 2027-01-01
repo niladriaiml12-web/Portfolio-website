@@ -123,9 +123,9 @@ html:not(.film) .pause{display:none}
 .gallery .pen{font-size:26px}
 .folder .links{margin-top:24px}
 .kind{font:600 19px/1 var(--din);background:#d2bd8f;display:inline-block;padding:9px 12px;border-radius:3px}
-.stack{display:flex;align-items:center;margin:16px 0 6px}
-.stack div{flex:1 1 0;min-width:0;border:2px solid var(--ink);background:#f7f5ec;text-align:center;padding:16px 6px;font:500 18px/1.2 var(--din);overflow-wrap:anywhere}
-.stack b{display:block;font:600 22px/1.15 var(--din)}
+.stack{display:flex;flex-wrap:wrap;align-items:center;row-gap:16px;margin:16px 0 6px}
+.stack div{flex:1 1 112px;min-width:0;border:2px solid var(--ink);background:#f7f5ec;text-align:center;padding:16px 4px;font:500 17px/1.2 var(--din);overflow-wrap:anywhere}
+.stack b{display:block;font:600 19px/1.15 var(--din)}
 .stack svg{flex:0 0 40px;height:30px;margin:0 -7px;overflow:visible;z-index:1}
 .stack path,.string path{fill:none;stroke:#c20710;stroke-width:4}
 .stack circle{fill:var(--red)}
@@ -213,7 +213,7 @@ html:not(.film) .pause{display:none}
   .file .bar{gap:12px;font-size:18px}.file .menu{gap:14px}.file .btn{font-size:18px;padding:11px 13px}
   .file .brand{display:none}.file .menu{width:100%;margin:0}.file .menu .btn{margin-left:auto}
   .folder{width:calc(100% - 20px)}
-  .stack{flex-direction:column;align-items:stretch}
+  .stack{flex-flow:column nowrap;align-items:stretch;row-gap:0}.stack div{flex:none}
   .stack svg{flex:0 0 22px;transform:rotate(90deg);margin:-3px auto;width:34px}
   .contact{grid-template-columns:1fr;gap:26px;padding:84px 16px 40px}
   .phone,.film .contact:not(.in) .phone{order:0;width:100%;max-width:none;transform:none;background:none;box-shadow:none;padding:0}
