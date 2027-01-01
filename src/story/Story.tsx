@@ -121,6 +121,7 @@ export function Story({ days }: { days: Activity }) {
 
     let rest = 0, skip = false;
     const loop = (t: number) => {
+      if (!hero.current) return; // the visitor has just left this page
       raf = requestAnimationFrame(loop);
       const goal = scrollY / H;
       // nobody is scrolling: draw every second picture only, so phones stay cool and keep their speed
