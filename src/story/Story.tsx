@@ -6,6 +6,7 @@ import { certificates, history } from "@/content/history";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects";
 import { skillGroups } from "@/content/skills";
+import { leetcode } from "@/content/activity";
 import type { Activity } from "@/three/board";
 import type { Scene } from "@/three/scene";
 import { Contact } from "@/ui/Contact";
@@ -21,6 +22,7 @@ const isFilm = () => document.documentElement.classList.contains("film");
 export function Story({ days }: { days: Activity }) {
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const hero = useRef<HTMLElement>(null), media = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), still = useRef<HTMLImageElement>(null), words = useRef<HTMLDivElement>(null), haze = useRef<HTMLCanvasElement>(null);
+  const [live, setLive] = useState(days);
   const [active, setActive] = useState("");
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(true);
@@ -59,8 +61,18 @@ export function Story({ days }: { days: Activity }) {
     const air = createAir(haze.current!);
     const stops = [...stage.current!.querySelectorAll<HTMLElement>(".stop")];
 
-    import("@/three/scene")
-      .then((m) => m.createScene(canvas.current!, days, () => dead))
+    // today's GitHub activity; if it takes too long, the wall uses what came with the page
+    const fresh: Promise<Activity> = fetch("/api/activity", { signal: AbortSignal.timeout(2500) })
+      .then((r) => r.json())
+      .then((now: Activity | null) => now ?? days)
+      .catch(() => days);
+
+    Promise.all([import("@/three/scene"), fresh])
+      .then(([m, now]) => {
+        if (dead) return null;
+        setLive(now);
+        return m.createScene(canvas.current!, now, () => dead);
+      })
       .then((made) => {
         if (dead) return made?.dispose();
         scene = made;
@@ -234,7 +246,7 @@ export function Story({ days }: { days: Activity }) {
               <section className="stop" id="record">
                 <div className="words">
                   <h2>Caught on record</h2>
-                  <p>{days.sample ? "A sample of the GitHub activity and LeetCode log. The real numbers come later." : "GitHub activity of the last nine months, and problems solved on LeetCode."}</p>
+                  <p>{live.sample ? "A sample of my GitHub activity." : `${live.total.toLocaleString("en")} GitHub contributions in the last nine months.${live.push ? ` Last push: ${live.push.repo}, ${live.push.day}.` : ""}`}{leetcode.sample ? " The LeetCode log is a sample for now." : " Problems solved on LeetCode are next to it."}</p>
                   {profile.github && <p><a href={`https://github.com/${profile.github}`}>{profile.github} on GitHub</a></p>}
                 </div>
               </section>

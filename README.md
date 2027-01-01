@@ -59,9 +59,9 @@ If you change a `slug`, rename the photo folder too. A fourth project goes at th
 
 The lamp, smoke, red glow and dust over the video are drawn in code. Their strengths are the four numbers in `LOOK`, at the top of `src/story/air.ts`. Use 0 to turn one off.
 
-### Show real GitHub activity
+### GitHub activity
 
-Copy `.env.example` to `.env.local` and put a GitHub token in it. On Vercel, add `GITHUB_TOKEN` under Environment Variables. Never put the token in any other file.
+The wall reads the public activity chart of the username in `src/content/profile.ts` each time someone opens the site, at most once every five minutes. No token is needed. Work in private repositories only counts if you turn on "Include private contributions" on your GitHub profile. If GitHub can't be reached, the wall shows a pattern marked as a sample.
 
 ## Where things are
 

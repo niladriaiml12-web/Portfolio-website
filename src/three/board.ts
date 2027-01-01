@@ -5,6 +5,7 @@
 //   Project 1 | SUSPECT   | History
 //   open cases| Record    | find him
 import { leetcode } from "@/content/activity";
+import type { Live } from "@/lib/github";
 import { certificates, history } from "@/content/history";
 import { profile } from "@/content/profile";
 import { projects, type Project } from "@/content/projects";
@@ -16,7 +17,7 @@ export const BOARD_W = 7200;
 export const BOARD_H = 4050;
 
 export type Images = { paper: HTMLImageElement; get: (src: string) => HTMLImageElement | undefined };
-export type Activity = { levels: number[]; sample: boolean };
+export type Activity = { levels: number[]; sample: true } | (Live & { sample?: undefined });
 
 export type Item = {
   stop: number;
@@ -298,7 +299,7 @@ export function buildBoard(img: Images, days: Activity) {
   title(2530, 2790, "Caught on record", 1300);
   const cells = days.levels, cols = Math.ceil(cells.length / 7);
   const levels = [0.07, 0.26, 0.46, 0.7, 0.95];
-  sheet(2530, 3030, 1270, -1, [...h3("GitHub activity, last 9 months", 252), p(days.sample ? "Sample pattern, until GitHub is connected." : "Darker square, busier day. Read from GitHub every day.", 0)], {
+  sheet(2530, 3030, 1270, -1, [...h3("GitHub activity, last 9 months", 252), p(days.sample ? "Sample pattern. GitHub could not be read." : `${days.total.toLocaleString("en")} contributions.${days.push ? ` Last push: ${days.push.repo.slice(0, 24)}, ${days.push.day}.` : ""}`, 0)], {
     pad: [58, 74, 40, 74],
     under: (c) => {
       c.fillStyle = "#1b1d1f";
