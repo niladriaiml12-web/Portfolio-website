@@ -14,6 +14,7 @@ import { Nav } from "@/ui/Nav";
 import { Shot } from "@/ui/Shot";
 import { createAir } from "./air";
 import { film } from "./film";
+import { bindReading } from "./reading";
 import { playReel } from "./reel";
 import { ANCHORS, ARRIVE, clamp, DESK, DIVE, ease, LEAVE, STORY_SCREENS } from "./timeline";
 
@@ -28,6 +29,8 @@ export function Story({ days }: { days: Activity }) {
   const [active, setActive] = useState("");
   const [ready, setReady] = useState(false);
   const [take, setTake] = useState(0); // goes up when the wall has to be built again
+  const [close, setClose] = useState(false); // somebody reads a paper up close
+  const wall = useRef<Scene | null>(null);
   const router = useRouter();
 
   const goTo = useCallback((id: string, smooth = true) => {
@@ -47,7 +50,7 @@ export function Story({ days }: { days: Activity }) {
 
   useEffect(() => {
     if (!isFilm()) return;
-    let dead = false, scene: Scene | null = null, raf = 0, last = 0, s = -1, H = stage.current!.offsetHeight, heroOn = true, on = -2, nav = "";
+    let dead = false, scene: Scene | null = null, raf = 0, last = 0, s = -1, H = stage.current!.offsetHeight, heroOn = true, on = -2, nav = "", near = false, from = 0;
     const pointer = { x: 0, y: 0 };
     const air = createAir(haze.current!);
     const stops = [...stage.current!.querySelectorAll<HTMLElement>(".stop")];
@@ -63,7 +66,7 @@ export function Story({ days }: { days: Activity }) {
       .then((m) => (dead ? null : m.createScene(canvas.current!, fresh, () => dead)))
       .then((made) => {
         if (dead) return made?.dispose();
-        scene = made;
+        wall.current = scene = made;
         setReady(true);
         const img = new Image();
         img.src = "/video/placard.jpg";
@@ -130,6 +133,11 @@ export function Story({ days }: { days: Activity }) {
       const dt = Math.min(100, t - (last || t));
       last = t;
       if (film.paused) return;
+      // scrolling on ends the reading
+      const reads = !!scene?.reading();
+      if (reads !== near) setClose((near = reads));
+      if (!reads) from = goal;
+      else if (Math.abs(goal - from) > 0.04) scene!.release();
       s += (goal - s) * (1 - Math.exp(-dt / 120));
       if (Math.abs(goal - s) < 0.0004) s = goal;
       draw(dt);
@@ -148,7 +156,9 @@ export function Story({ days }: { days: Activity }) {
       rest = 0;
       pointer.x = e.clientX / innerWidth - 0.5;
       pointer.y = e.clientY / innerHeight - 0.5;
-      if (canvas.current) canvas.current.style.cursor = e.target === canvas.current && scene?.pick(e.clientX, e.clientY) ? "pointer" : "";
+      if (!canvas.current || e.buttons) return;
+      const hit = e.target === canvas.current ? scene?.pick(e.clientX, e.clientY) : undefined;
+      canvas.current.style.cursor = hit?.slug ? "pointer" : hit?.close ? "zoom-out" : hit ? "zoom-in" : scene?.reading() ? "grab" : "";
     };
     const onHash = () => goTo(location.hash.slice(1));
     // keyboard: when a button of a stop gets focus, take the camera there
@@ -157,16 +167,12 @@ export function Story({ days }: { days: Activity }) {
       if (i >= 0 && i !== on) window.scrollTo({ top: (ARRIVE[i] + 0.35) * H, behavior: "instant" });
       if (hero.current!.contains(e.target as Node) && s > 0.3) window.scrollTo({ top: 0, behavior: "instant" });
     };
-    const onClick = (e: globalThis.MouseEvent) => {
-      const slug = scene?.pick(e.clientX, e.clientY);
-      if (slug) router.push(`/projects/${slug}`, { scroll: false });
-    };
     const area = stage.current!, pic = canvas.current!;
+    const unbind = bindReading(pic, () => scene, (slug) => router.push(`/projects/${slug}`, { scroll: false }), () => void (rest = 0));
     addEventListener("resize", onResize);
     addEventListener("pointermove", onMove);
     addEventListener("hashchange", onHash);
     area.addEventListener("focusin", onFocus);
-    pic.addEventListener("click", onClick);
     pic.addEventListener("webglcontextlost", rebuild);
     return () => {
       dead = true;
@@ -175,7 +181,9 @@ export function Story({ days }: { days: Activity }) {
       removeEventListener("pointermove", onMove);
       removeEventListener("hashchange", onHash);
       area.removeEventListener("focusin", onFocus);
-      pic.removeEventListener("click", onClick);
+      unbind();
+      wall.current = null;
+      setClose(false);
       pic.removeEventListener("webglcontextlost", rebuild);
       document.removeEventListener("visibilitychange", rebuild);
       scene?.dispose();
@@ -188,7 +196,7 @@ export function Story({ days }: { days: Activity }) {
       <Nav active={active} follow={follow} />
       <main>
         <div className="reel" ref={root} style={{ "--screens": STORY_SCREENS } as React.CSSProperties}>
-          <div className="stage" ref={stage}>
+          <div className={close ? "stage reading" : "stage"} ref={stage}>
             <canvas className="wall" key={`wall${take}`} ref={canvas} aria-hidden="true" />
             <div className="grade" aria-hidden="true" />
             {!ready && <p className="loading" role="status">Opening the case</p>}
@@ -218,6 +226,7 @@ export function Story({ days }: { days: Activity }) {
                   <h2>The suspect</h2>
                   {profile.statement.map((t) => <p key={t}>{t}</p>)}
                 </div>
+                <p className="hint" aria-hidden="true">Tap any paper to read it up close.</p>
               </section>
               {projects.slice(0, 3).map((p, i) => (
                 <section className="stop" id={i ? `project-${i + 1}` : "projects"} key={p.slug}>
@@ -253,10 +262,14 @@ export function Story({ days }: { days: Activity }) {
                 </div>
               </section>
               <section className="stop finale" id="overview">
-                <h2>Every thread leads back to him.</h2>
+                <div>
+                  <h2>Every thread leads back to him.</h2>
+                  <p className="hint" aria-hidden="true">Tap any paper to read it up close.</p>
+                </div>
                 <a className="btn" href="#contact" onClick={(e) => follow(e, "contact")}>Close the case</a>
               </section>
             </div>
+            {close && <button className="btn leave" type="button" onClick={() => wall.current?.release()}>Back to the wall</button>}
           </div>
         </div>
         <Contact />

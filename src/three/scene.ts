@@ -1,15 +1,24 @@
 // The 3D wall. Nothing here decides *when* things happen: it draws the wall for a given scroll position.
 import * as THREE from "three";
 import { projects } from "@/content/projects";
-import { ARRIVE, clamp, easeOut, LEAVE, mix } from "@/story/timeline";
+import { ARRIVE, clamp, ease, easeOut, LEAVE, mix } from "@/story/timeline";
 import { type Activity, BOARD_H, BOARD_W, buildBoard, type Item, type Thread } from "./board";
 import { FOV, viewAt } from "./camera";
 
 export type Scene = {
   frame: (s: number, dt: number, pointer: { x: number; y: number }) => void;
   resize: () => void;
-  /** The case file under this point of the screen, if there is one. */
-  pick: (x: number, y: number) => string | undefined;
+  /** The paper under this point of the screen. `slug` if it belongs to a case file, `close` if it is the one being read. */
+  pick: (x: number, y: number) => { n: number; slug?: string; close: boolean } | undefined;
+  /** Bring one paper close enough to read. */
+  read: (n: number) => void;
+  /** Zoom around a point of the screen, and move by some pixels. */
+  zoom: (x: number, y: number, factor: number, dx?: number, dy?: number) => void;
+  /** Back to where the story is. */
+  release: () => void;
+  reading: () => boolean;
+  /** The whole wall is in view. */
+  far: () => boolean;
   dispose: () => void;
 };
 
@@ -69,7 +78,10 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.setClearColor("#070606");
-  let ratio = Math.min(devicePixelRatio, 1.75);
+  // drawn pixels per screen pixel: as many as the screen has, up to what a graphics chip can draw while everything moves
+  const touch = matchMedia("(pointer:coarse)").matches;
+  const best = () => Math.min(devicePixelRatio, touch ? 1.75 : 3, Math.sqrt(4e6 / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
+  let ratio = best(), dpr = devicePixelRatio;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400);
@@ -129,14 +141,14 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
   if (isDead()) return void cleanup(), null;
   const res = small ? 0.72 : 1.12;
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
-  const texture = (it: Item, scale: number) => {
+  const draw = (it: Item, scale: number) => {
     const c = document.createElement("canvas");
     c.width = Math.round(it.w * scale);
     c.height = Math.round(it.h * scale);
     const ctx = c.getContext("2d")!;
     ctx.scale(c.width / it.w, c.height / it.h);
     it.paint(ctx);
-    const t = keep(new THREE.CanvasTexture(c));
+    const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = Math.min(8, maxAniso);
     renderer.initTexture(t);
@@ -159,17 +171,46 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
     const n = (order[stop] = (order[stop] ?? 0) + 1);
     return stop === 0 ? -9 : stop > 6 ? 0 : mix(LEAVE[stop - 1], ARRIVE[stop], 0.42) + n * 0.055;
   };
-  const cards: { o: THREE.Mesh; it: Item; z: number; at: number; now: number; spin: number }[] = [];
+  const cards: { o: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>; it: Item; z: number; at: number; now: number; spin: number; map: THREE.Texture; res: number; fine?: THREE.Texture }[] = [];
   for (const [n, it] of items.entries()) {
     const flat = it.layer === "title";
-    const map = texture(it, res);
-    const o = mesh(sheetGeometry(it.w * U, it.h * U, it.curl), lambert({ map, transparent: flat, side: THREE.DoubleSide, depthWrite: !flat }), (it.x + it.w / 2) * U, -(it.y + it.h / 2) * U, 0, !flat);
+    const map = keep(draw(it, res));
+    const o = mesh(sheetGeometry(it.w * U, it.h * U, it.curl), lambert({ map, transparent: flat, side: THREE.DoubleSide, depthWrite: !flat }), (it.x + it.w / 2) * U, -(it.y + it.h / 2) * U, 0, !flat) as (typeof cards)[number]["o"];
     // the two bottom corners go up together with the record, so the last pull back shows a full wall
-    cards.push({ o, it, z: LAYER[it.layer] + it.lift, at: landing(it.stop), now: -1, spin: (n % 2 ? 1 : -1) * (0.25 + (n % 5) * 0.06) });
+    cards.push({ o, it, z: LAYER[it.layer] + it.lift, at: landing(it.stop), now: -1, spin: (n % 2 ? 1 : -1) * (0.25 + (n % 5) * 0.06), map, res });
     await breathe();
     if (isDead()) return void cleanup(), null;
   }
-  const clickable = cards.filter((c) => c.it.slug).map((c) => ((c.o.userData.slug = c.it.slug), c.o));
+  const clickable = cards.filter((c) => c.it.layer !== "title").map((c) => ((c.o.userData.n = cards.indexOf(c)), c.o));
+
+  // ---- full detail ----
+  // Every paper is drawn by code, so it can be drawn again at any size. When the camera rests, the papers in view get
+  // as many pixels as the screen can show, one paper per picture. The small version stays for the next flight.
+  const SIDE = Math.min(touch ? 2048 : 4096, renderer.capabilities.maxTextureSize), ROOM = touch ? 14e6 : 50e6;
+  const area = (c: (typeof cards)[number]) => c.it.w * c.it.h * c.res * c.res;
+  const show = (c: (typeof cards)[number], t: THREE.Texture | undefined, scale: number) => {
+    c.fine?.dispose();
+    c.fine = t;
+    c.res = scale;
+    c.o.material.map = t ?? c.map;
+  };
+  /** `need` is how many drawn pixels one board pixel covers now. */
+  const refine = (x: number, y: number, halfW: number, halfH: number, need: number) => {
+    const away = (c: (typeof cards)[number]) => Math.max(Math.abs(c.o.position.x - x) - halfW - (c.it.w * U) / 2, Math.abs(c.o.position.y - y) - halfH - (c.it.h * U) / 2);
+    let pick: (typeof cards)[number] | undefined, far = Infinity, size = 0;
+    for (const c of cards) {
+      if (!c.o.visible || c.now < 1 || away(c) > 0) continue;
+      const most = Math.min(5, SIDE / Math.max(c.it.w, c.it.h)), d = Math.hypot(c.o.position.x - x, c.o.position.y - y);
+      if (c.res < Math.min(most, need) * 0.98 && d < far) [pick, far, size] = [c, d, Math.min(most, need * 1.3)];
+    }
+    if (!pick) return false;
+    show(pick, draw(pick.it, size), size);
+    // too much memory in use: let go of what is out of view
+    let used = 0;
+    for (const c of cards) if (c.fine) used += area(c);
+    for (const c of cards) if (used > ROOM && c.fine && c !== pick && away(c) > 0) { used -= area(c); show(c, undefined, res); }
+    return true;
+  };
 
   // ---- threads ----
   const stripe = document.createElement("canvas");
@@ -281,32 +322,85 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
   // ---- drawing one frame ----
   let aspect = 1, phone = false, high = 0, wide = 0, sharp = 0, time = 0, px = 0, py = 0, seen = 0, before = 0, was = 0, wait = 0, lastT = 0, lastS = -1, lastX = 0, lastY = 0, still = 0;
   const gaps: number[] = [];
+  let crisp = false; // nothing moves, so there is time to draw every pixel the screen has
+  const fullest = () => Math.max(ratio, Math.min(devicePixelRatio, 3, Math.sqrt(7e6 / Math.max(1, wide * high))));
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     // phones report a new size every time their address bar hides. The wall itself didn't change then, so don't rebuild it
-    if (!w || !h || (w === wide && h === high && ratio === sharp)) return;
-    [wide, high, sharp] = [w, h, ratio];
+    // zooming with the browser changes how many pixels the screen has for the same page
+    if (devicePixelRatio !== dpr) [dpr, ratio, crisp] = [devicePixelRatio, best(), false];
+    const use = crisp ? fullest() : ratio;
+    if (!w || !h || (w === wide && h === high && use === sharp)) return;
+    [wide, high, sharp] = [w, h, use];
     aspect = w / h;
     phone = aspect < 0.85;
-    renderer.setDrawingBufferSize(w, h, ratio);
+    renderer.setDrawingBufferSize(w, h, use);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
   };
   resize();
+
+  // ---- reading up close ----
+  // `near` is where the reader's camera is and `look` where it is going. `close` mixes it with the camera of the story.
+  type Spot = { x: number; y: number; dist: number };
+  const TAN = Math.tan((FOV * Math.PI) / 360);
+  let free = false, close = 0, flat = 0, pace = 190, target = -1, near: Spot = { x: 0, y: 0, dist: 1 }, look: Spot = near, seenAt: Spot = near, home = 1;
+  const begin = () => {
+    if (free) return;
+    near = { ...seenAt };
+    look = { ...near };
+    flat *= ease(close);
+    free = true;
+    close = 1;
+  };
+  const closest = () => (0.42 * high) / 200 / TAN; // about 2.4 screen pixels for one of the board
+  const release = () => void ((free = false), (target = -1));
+  const zoom: Scene["zoom"] = (x, y, factor, dx = 0, dy = 0) => {
+    begin();
+    pace = 60;
+    if (factor !== 1) target = -1;
+    const r = canvas.getBoundingClientRect(), nx = ((x - r.left) / r.width) * 2 - 1, ny = 1 - ((y - r.top) / r.height) * 2;
+    const dist = Math.max(Math.min(closest(), look.dist), look.dist / factor), grow = (look.dist - dist) * TAN, pixel = (2 * dist * TAN) / r.height;
+    if (factor < 1 && dist > home * 0.97) return release();
+    look = {
+      x: Math.max(0, Math.min(W, look.x + nx * grow * aspect - dx * pixel)),
+      y: Math.max(-H, Math.min(0, look.y + ny * grow + dy * pixel)),
+      dist,
+    };
+  };
+  const read: Scene["read"] = (n) => {
+    begin();
+    pace = 190;
+    target = n;
+    const { x, y, w, h } = cards[n].it;
+    look = { x: (x + w / 2) * U, y: -(y + h / 2) * U, dist: Math.max(closest(), Math.max(h / 0.72, w / (phone ? 0.92 : 0.8) / aspect) / 200 / TAN) };
+  };
 
   const frame: Scene["frame"] = (s, dt, pointer) => {
     time += dt / 1000;
     const follow = 1 - Math.exp(-dt / 220);
     px += (pointer.x - px) * follow;
     py += (pointer.y - py) * follow;
-    const calm = Math.abs(s - lastS) + Math.abs(px - lastX) + Math.abs(py - lastY) < 0.00004;
+    const story = viewAt(s, aspect, phone, high);
+    home = story.dist;
+    if (free) {
+      const k = 1 - Math.exp(-dt / pace);
+      near = { x: mix(near.x, look.x, k), y: mix(near.y, look.y, k), dist: Math.exp(mix(Math.log(near.dist), Math.log(look.dist), k)) };
+      flat = mix(flat, 1, 1 - Math.exp(-dt / 190));
+    } else close = Math.max(0, close - dt / 650);
+    const c = ease(close), quiet = flat * c; // the closer the reader, the less the lights and the tilt get in the way
+    const v = c ? { ...story, x: mix(story.x, near.x, c), y: mix(story.y, near.y, c), dist: Math.exp(mix(Math.log(story.dist), Math.log(near.dist), c)) } : story;
+    const shift = (Math.abs(v.x - seenAt.x) + Math.abs(v.y - seenAt.y)) / v.dist + Math.abs(v.dist / seenAt.dist - 1);
+    seenAt = { x: v.x, y: v.y, dist: v.dist };
+    const calm = Math.abs(s - lastS) + (Math.abs(px - lastX) + Math.abs(py - lastY)) * (1 - quiet) < 0.00004 && shift < 0.0004;
     if (!calm || still < 3) key.shadow.needsUpdate = true; // nothing moves: the shadows can stay as they are
     still = calm ? still + 1 : 0;
+    [lastS, lastX, lastY] = [s, px, py];
     // too slow for the full sharpness: draw fewer pixels, step by step, each after about half a second of slow movement.
     // where that doesn't help, something else is slow, so the sharpness comes back
     const t = performance.now(), gap = t - lastT;
     lastT = t;
-    if (!calm && s > 1.1 && gap < 1000 && ++seen > 0) gaps.push(gap);
+    if (!calm && !close && s > 1.1 && gap < 1000 && ++seen > 0) gaps.push(gap);
     if (gaps.length === 24) {
       const now = gaps.sort((a, b) => a - b).slice(0, 21).reduce((a, b) => a + b) / 21; // without the three longest, which are accidents
       if (before && now > before * 0.9) { ratio = was; resize(); before = 0; wait = 12; }
@@ -315,8 +409,9 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
       gaps.length = 0;
       seen = -3; // the first pictures after a change don't count
     }
-    const v = viewAt(s, aspect, phone, high);
-    rig.rotation.set(THREE.MathUtils.degToRad(-v.rx + py * 2.4), THREE.MathUtils.degToRad(v.ry + px * 3.4), 0);
+    const sharpen = still > 5 && (close > 0 || ratio < best() * 0.98);
+    if (sharpen !== crisp) { crisp = sharpen; resize(); }
+    rig.rotation.set(THREE.MathUtils.degToRad(-v.rx + py * 2.4) * (1 - quiet), THREE.MathUtils.degToRad(v.ry + px * 3.4) * (1 - quiet), 0);
     world.position.set(-v.x, -v.y, 0);
     camera.position.set(0, 0, v.dist);
 
@@ -337,7 +432,7 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
       c.o.rotation.set(-k * 0.9, k * c.spin, THREE.MathUtils.degToRad(-c.it.rot) + k * c.spin * 0.5 + swing * 0.12);
     }
     // on phones the titles are in the text below, so the wall only shows them from far away
-    for (const c of cards) if (c.it.layer === "title") c.o.visible = c.now > 0 && (!phone || v.dist > 90);
+    for (const c of cards) if (c.it.layer === "title") c.o.visible = c.now > 0 && (!phone || story.dist > 90);
     let lead: (typeof lines)[number] | null = null;
     for (const l of lines) {
       const o = +clamp((s - l.from) / (l.to - l.from)).toFixed(4);
@@ -365,13 +460,15 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
     dot.lerp(aim, lead ? 1 - Math.exp(-dt / 70) : 0);
     const beat = 1 + Math.sin(time * 3.2) * 0.08, size = Math.max(1, v.dist / 34);
     bead.position.copy(dot);
-    bead.scale.setScalar(size);
+    bead.scale.setScalar(size * (1 - quiet) + 0.0001);
+    glow.material.opacity = 1 - quiet;
+    motes.material.opacity = 0.32 * (1 - quiet * 0.8);
     glow.position.copy(dot);
     glow.scale.setScalar(2.5 * beat * size);
     red.position.set(dot.x, dot.y, dot.z + 1.1);
-    red.intensity = 9 * beat;
+    red.intensity = 9 * beat * (1 - quiet * 0.85);
 
-    beam.opacity = clamp((v.dist - 24) / 50) * 0.5 + 0.1; // the beams show best from far away
+    beam.opacity = clamp((v.dist - 24) / 50) * 0.5 * (1 - quiet) + 0.1 * (1 - quiet); // the beams show best from far away
     const depth = Math.min(v.dist * 0.6, 24);
     for (let i = 0; i < N; i++) {
       const [a, b, c, d] = seeds[i], drift = time * (0.004 + d * 0.01);
@@ -381,6 +478,7 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
     }
     dustG.attributes.position.needsUpdate = true;
     renderer.render(scene, camera);
+    if (still > 3) refine(v.x, v.y, halfW, halfH, ((high * sharp) / (2 * halfH)) * U);
   };
   const one = new THREE.Vector3(1, 1, 1), none = new THREE.Vector3(0, 0, 0);
 
@@ -388,11 +486,13 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
   const pick: Scene["pick"] = (x, y) => {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(at.set(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera);
-    return ray.intersectObjects(clickable.filter((o) => o.visible), false)[0]?.object.userData.slug;
+    const n = ray.intersectObjects(clickable.filter((o) => o.visible), false)[0]?.object.userData.n as number | undefined;
+    return n === undefined ? undefined : { n, slug: cards[n].it.slug, close: n === target };
   };
 
   function cleanup() {
     trash.forEach((x) => x.dispose());
+    cards.forEach((c) => c.fine?.dispose());
     renderer.dispose();
   }
   const shaders: Promise<unknown>[] = [];
@@ -423,5 +523,5 @@ export async function createScene(canvas: HTMLCanvasElement, activity: Promise<A
   gl.deleteSync(done);
   if (isDead()) return cleanup(), null;
   
-  return { frame, resize, pick, dispose: cleanup };
+  return { frame, resize, pick, read, zoom, release, reading: () => free, far: () => home > 60, dispose: cleanup };
 }

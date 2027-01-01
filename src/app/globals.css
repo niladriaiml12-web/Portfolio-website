@@ -86,7 +86,17 @@ button,input,textarea{font:inherit;color:inherit}
 /* ---------- the film ---------- */
 .film .reel{height:calc(var(--screens)*100vh);height:calc(var(--screens)*100lvh)}
 .film .stage{position:sticky;top:0;height:100vh;height:100lvh;overflow:hidden;background:var(--black)}
-.film .wall{display:block;position:absolute;inset:0;width:100%;height:100%}
+.film .wall{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+/* reading a paper up close: nothing may lie over it */
+.film .reading .wall{touch-action:none}
+.film .grade,.film .stops{transition:opacity .35s,visibility .35s}
+.film .reading .grade,.film .reading .stops{opacity:0;visibility:hidden}
+.film .leave{position:absolute;left:50%;top:calc(100vh - 78px);top:calc(100svh - 78px);transform:translateX(-50%);box-shadow:0 8px 26px #000a}
+.film .leave:active{transform:translate(-50%,1px)}
+.hint{display:none}
+.film .hint{display:block;margin:0;color:var(--soft);font:500 19px/1.3 var(--din);text-shadow:0 1px 8px #000}
+.film .stop>.hint{margin:0 auto 0 0}
+.film .finale .hint{margin-top:10px}
 .film .grade{display:block;position:absolute;inset:0;pointer-events:none;background:linear-gradient(#050404d9,transparent 13%),radial-gradient(ellipse 44% 95% at 106% 42%,#c8060f4d,transparent 72%),radial-gradient(ellipse 42% 90% at -8% 74%,#12466052,transparent 72%),radial-gradient(ellipse 68% 80% at 50% 47%,transparent 50%,#06050585 98%,#040303d0 128%)}
 .film .loading{display:block;position:absolute;left:0;right:0;top:48%;text-align:center;color:var(--soft)}
 .film .hero{position:absolute;inset:0;min-height:0;height:100vh;height:100svh;background:none;overflow:visible}
@@ -252,6 +262,7 @@ button,input,textarea{font:inherit;color:inherit}
   .film .stop .words{position:static;width:auto;height:auto;clip-path:none;overflow:visible}
   .film .stop h2{font-size:clamp(38px,10.5vw,76px);margin-bottom:10px}
   .film .stop p{font-size:18px;line-height:1.38;margin-top:8px}
+  .film .stop>.hint{margin-top:16px}
   .film .stop dl{gap:7px}
   .film .stop dl div{display:grid;grid-template-columns:96px 1fr;gap:12px;font-size:17px;line-height:1.3}
   .film .stop .btn{margin-top:18px}
