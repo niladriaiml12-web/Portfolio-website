@@ -298,16 +298,14 @@ export function buildBoard(img: Images, days: Activity) {
   stop = 6;
   title(2530, 2790, "Caught on record", 1300);
   const cells = days.levels, cols = Math.ceil(cells.length / 7);
-  const levels = [0.07, 0.26, 0.46, 0.7, 0.95];
+  const greens = ["#eff2f5", "#aceebb", "#4ac26b", "#2da44e", "#116329"]; // GitHub's own colours, quiet day to busy day
   sheet(2530, 3030, 1270, -1, [...h3("GitHub activity, last 9 months", 252), p(days.sample ? "Sample pattern. GitHub could not be read." : `${days.total.toLocaleString("en")} contributions.${days.push ? ` Last push: ${days.push.repo.slice(0, 24)}, ${days.push.day}.` : ""}`, 0)], {
     pad: [58, 74, 40, 74],
     under: (c) => {
       c.fillStyle = "#1b1d1f";
       for (let y = 30; y < 520; y += 44) for (const x of [30, 1240]) { c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); }
-      c.fillStyle = "#1c1f1d";
       const step = Math.min(30, 1122 / cols);
-      cells.forEach((v, i) => { c.globalAlpha = levels[v]; c.fillRect(74 + Math.floor(i / 7) * step, 122 + (i % 7) * 30, step - 6, 24); });
-      c.globalAlpha = 1;
+      cells.forEach((v, i) => { c.fillStyle = greens[v]; c.beginPath(); c.roundRect(74 + Math.floor(i / 7) * step, 122 + (i % 7) * 30, step - 6, 24, 5); c.fill(); });
     },
   });
   print(2590, 3560, 620, 340, 1.8, photo("/wall/side.jpg", 0.12));
