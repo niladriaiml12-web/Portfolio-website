@@ -6,4 +6,4 @@ export const history = [
   { title: "Now", lines: ["Third-year student", "Kolkata, India", "Open to work"] },
 ];
 
-export const awards = ["Best AI/ML Track winner, Innofusion3.O", "Runner-up, Hackolution 2026"];
+export const awards = ["Best AI/ML Track winner, Innofusion3.O", "1st runner-up, Hackolution 2026"];

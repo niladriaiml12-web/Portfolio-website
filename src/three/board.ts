@@ -286,13 +286,15 @@ export function buildBoard(img: Images, days: Activity) {
   }, { curl: 0.02 });
   const spots: [number, number, number, number][] = [[4990, 2120, 430, -2], [5480, 1790, 450, 1.6], [6000, 2150, 430, -1.4]];
   history.slice(0, 3).forEach((e, i) => sheet(...spots[i], [...h3(e.title, 8), p(e.lines.join("\n"), 0)], { pad: [30, 28, 26, 32] }));
-  sheet(6480, 1680, 570, 1.8, [...h3("Awards"), ...awards.slice(0, 4).map((a, i) => p(a, i ? 12 : 0)), pen("Two events, two prizes.", 58, 0.95, 20)]);
-  note(6640, 2270, 300, 270, -4, "He never stops moving", "red");
-  const e1 = pin(5200, 2120), e2 = pin(5700, 1794), e3 = pin(6210, 2152), ec = pin(6510, 1704, "gold");
+  sheet(6490, 1540, 570, 1.8, [...h3("Awards"), ...awards.slice(0, 4).map((a, i) => p(a, i ? 12 : 0)), pen("Two events, two prizes.", 58, 0.95, 20)]);
+  print(6450, 1960, 680, 424, -1.6, photo("/wall/hackolution.jpg"), { caption: "Hackolution 2026, 1st runner-up", capX: 10, capW: 430, curl: 0.02 });
+  note(6930, 2345, 230, 200, 4, "Team of four!", "red");
+  const e1 = pin(5200, 2120), e2 = pin(5700, 1794), e3 = pin(6210, 2152), ec = pin(6520, 1564, "gold"), eh = pin(6790, 1976);
   go(kOut, ec, 0.03);
   tie(e1, e2, 0.05);
   tie(e2, e3, 0.05);
   tie(e3, ec, 0.05);
+  tie(ec, eh, 0.06);
 
   // ================= THE RECORD (bottom middle) =================
   stop = 6;
