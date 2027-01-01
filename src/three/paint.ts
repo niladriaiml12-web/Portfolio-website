@@ -14,8 +14,11 @@ let ruler: Ctx;
 export const measure = () => (ruler ??= document.createElement("canvas").getContext("2d")!);
 const fontOf = (l: Line) => `${l.weight ?? 400} ${l.size}px ${l.font ?? TYPE}`;
 
+const wrapped = new Map<string, string[]>(); // measuring text is slow, and every text is measured first and written later
 function wrap(c: Ctx, text: string, width: number) {
-  return text.split("\n").flatMap((part) => {
+  const key = `${c.font}|${width}|${text}`, known = wrapped.get(key);
+  if (known) return known;
+  const all = text.split("\n").flatMap((part) => {
     const rows: string[] = [];
     let row = "";
     for (const word of part.split(" ")) {
@@ -27,6 +30,8 @@ function wrap(c: Ctx, text: string, width: number) {
     }
     return [...rows, row];
   });
+  wrapped.set(key, all);
+  return all;
 }
 
 /** Writes lines below each other and returns where they end. With `dry` it only measures. */

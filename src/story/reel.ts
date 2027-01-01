@@ -12,6 +12,11 @@ export function playReel(canvas: HTMLCanvasElement, wanted: () => boolean) {
   v.setAttribute("playsinline", "");
   v.src = innerWidth * Math.min(devicePixelRatio, 2) >= 1600 ? "/video/intro-1440.mp4" : "/video/intro-1080.mp4"; // fits this screen
 
+  // measured only when it changes, because asking in every picture makes the browser lay out the page again
+  let cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const size = new ResizeObserver(() => ([cw, ch] = [canvas.clientWidth, canvas.clientHeight]));
+  size.observe(canvas);
+
   let raf = 0, shown = -1, starting = false, blocked = false;
   const start = () => {
     starting = true;
@@ -27,7 +32,7 @@ export function playReel(canvas: HTMLCanvasElement, wanted: () => boolean) {
     const now = Math.floor(v.currentTime * 30); // 30 pictures a second in the file, so no need to draw more
     if (!run || v.readyState < 2 || now === shown) return;
     shown = now;
-    const fit = Math.min(1, Math.max(canvas.clientWidth / v.videoWidth, canvas.clientHeight / v.videoHeight) * devicePixelRatio);
+    const fit = Math.min(1, Math.max(cw / v.videoWidth, ch / v.videoHeight) * devicePixelRatio);
     const w = Math.round(v.videoWidth * fit), h = Math.round(v.videoHeight * fit);
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
     pen.drawImage(v, 0, 0, w, h);
@@ -45,6 +50,7 @@ export function playReel(canvas: HTMLCanvasElement, wanted: () => boolean) {
   touches.forEach((e) => addEventListener(e, onTouch));
   return () => {
     cancelAnimationFrame(raf);
+    size.disconnect();
     touches.forEach((e) => removeEventListener(e, onTouch));
     v.pause();
     v.removeAttribute("src");

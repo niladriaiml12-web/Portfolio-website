@@ -22,11 +22,12 @@ const isFilm = () => document.documentElement.classList.contains("film");
 
 export function Story({ days }: { days: Activity }) {
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-  const hero = useRef<HTMLElement>(null), media = useRef<HTMLDivElement>(null), frames = useRef<HTMLCanvasElement>(null), still = useRef<HTMLImageElement>(null), words = useRef<HTMLDivElement>(null), haze = useRef<HTMLCanvasElement>(null);
+  const hero = useRef<HTMLElement>(null), media = useRef<HTMLDivElement>(null), frames = useRef<HTMLCanvasElement>(null), poster = useRef<HTMLImageElement>(null), still = useRef<HTMLImageElement>(null), words = useRef<HTMLDivElement>(null), haze = useRef<HTMLCanvasElement>(null);
   const heroSeen = useRef(true);
   const [live, setLive] = useState(days);
   const [active, setActive] = useState("");
   const [ready, setReady] = useState(false);
+  const [take, setTake] = useState(0); // goes up when the wall has to be built again
   const router = useRouter();
 
   const goTo = useCallback((id: string, smooth = true) => {
@@ -57,12 +58,9 @@ export function Story({ days }: { days: Activity }) {
       .then((now: Activity | null) => now ?? days)
       .catch(() => days);
 
-    Promise.all([import("@/three/scene"), fresh])
-      .then(([m, now]) => {
-        if (dead) return null;
-        setLive(now);
-        return m.createScene(canvas.current!, now, () => dead);
-      })
+    fresh.then((now) => dead || setLive(now));
+    import("@/three/scene")
+      .then((m) => (dead ? null : m.createScene(canvas.current!, fresh, () => dead)))
       .then((made) => {
         if (dead) return made?.dispose();
         scene = made;
@@ -73,10 +71,22 @@ export function Story({ days }: { days: Activity }) {
       })
       .catch((e) => {
         console.error("The 3D wall could not start, showing the plain page instead.", e);
-        document.documentElement.classList.remove("film");
-        cancelAnimationFrame(raf);
-        dead = true;
+        plain();
       });
+    const plain = () => {
+      document.documentElement.classList.remove("film");
+      cancelAnimationFrame(raf);
+      dead = true;
+    };
+
+    // phones sometimes take the graphics memory back, mostly while another app is open. The wall would stay frozen, so build it again
+    const rebuild = () => {
+      if (document.hidden) return document.addEventListener("visibilitychange", rebuild, { once: true });
+      if (dead) return;
+      if (take > 2) return plain();
+      setReady(false);
+      setTake(take + 1);
+    };
 
     if (location.hash) goTo(location.hash.slice(1), false);
     s = scrollY / H;
@@ -91,7 +101,11 @@ export function Story({ days }: { days: Activity }) {
         words.current!.style.opacity = String(1 - clamp((s - 0.12) / 0.3));
         words.current!.style.transform = `translateY(${-clamp(s / 0.5) * 60}px)`;
         words.current!.style.pointerEvents = s > 0.3 ? "none" : "";
-        still.current!.style.opacity = String(0.01 + clamp((h - 0.02) * 6) * 0.99); // never fully off, so it is ready when the zoom starts
+        const sharp = clamp((h - 0.02) * 6), covered = sharp === 1 && !!still.current!.src;
+        still.current!.style.opacity = String(0.01 + sharp * 0.99); // never fully off, so it is ready when the zoom starts
+        // small graphics chips stutter when they paint pictures that lie behind another one, so leave those out
+        frames.current!.style.visibility = covered ? "hidden" : "";
+        poster.current!.style.visibility = covered || frames.current!.style.opacity === "1" ? "hidden" : "";
         heroSeen.current = show && (h < 0.2 || !still.current!.src); // from there on the sharp still covers it
         if (show) air?.frame(dt, h, pointer);
         heroOn = show;
@@ -102,15 +116,19 @@ export function Story({ days }: { days: Activity }) {
       if (now !== on) stops.forEach((el, i) => el.classList.toggle("on", i === (on = now)));
       const place = s > DESK - 0.5 ? "contact" : now >= 0 ? NAV_OF_STOP[now] : s < 0.8 ? "" : nav;
       if (place !== nav) setActive((nav = place));
-      if (scene && s > 0.2 && s < DESK) scene.frame(s, dt, pointer);
+      if (scene && h > 0.42 && s < DESK) scene.frame(s, dt, pointer); // before that, the photo still covers the wall
     };
 
+    let rest = 0, skip = false;
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop);
+      const goal = scrollY / H;
+      // nobody is scrolling: draw every second picture only, so phones stay cool and keep their speed
+      rest = goal === s ? rest + 1 : 0;
+      if (rest > 60 && (skip = !skip)) return;
       const dt = Math.min(100, t - (last || t));
       last = t;
       if (film.paused) return;
-      const goal = scrollY / H;
       s += (goal - s) * (1 - Math.exp(-dt / 120));
       if (Math.abs(goal - s) < 0.0004) s = goal;
       draw(dt);
@@ -126,6 +144,7 @@ export function Story({ days }: { days: Activity }) {
     };
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      rest = 0;
       pointer.x = e.clientX / innerWidth - 0.5;
       pointer.y = e.clientY / innerHeight - 0.5;
       if (canvas.current) canvas.current.style.cursor = e.target === canvas.current && scene?.pick(e.clientX, e.clientY) ? "pointer" : "";
@@ -147,6 +166,7 @@ export function Story({ days }: { days: Activity }) {
     addEventListener("hashchange", onHash);
     area.addEventListener("focusin", onFocus);
     pic.addEventListener("click", onClick);
+    pic.addEventListener("webglcontextlost", rebuild);
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
@@ -155,10 +175,12 @@ export function Story({ days }: { days: Activity }) {
       removeEventListener("hashchange", onHash);
       area.removeEventListener("focusin", onFocus);
       pic.removeEventListener("click", onClick);
+      pic.removeEventListener("webglcontextlost", rebuild);
+      document.removeEventListener("visibilitychange", rebuild);
       scene?.dispose();
       air?.dispose();
     };
-  }, [days, goTo, router]);
+  }, [days, goTo, router, take]);
 
   return (
     <>
@@ -166,18 +188,18 @@ export function Story({ days }: { days: Activity }) {
       <main>
         <div className="reel" ref={root} style={{ "--screens": STORY_SCREENS } as React.CSSProperties}>
           <div className="stage" ref={stage}>
-            <canvas className="wall" ref={canvas} aria-hidden="true" />
+            <canvas className="wall" key={`wall${take}`} ref={canvas} aria-hidden="true" />
             <div className="grade" aria-hidden="true" />
             {!ready && <p className="loading" role="status">Opening the case</p>}
 
             <section className="hero" ref={hero}>
               <div className="media" ref={media}>
-                <img src="/video/poster.jpg" alt={`${profile.name} holding a name board in a police line-up`} />
+                <img ref={poster} src="/video/poster.jpg" alt={`${profile.name} holding a name board in a police line-up`} />
                 <canvas className="frames" ref={frames} aria-hidden="true" />
                 {/* a sharper still for the zoom. It loads after everything else */}
                 <img className="still" ref={still} alt="" />
               </div>
-              <canvas className="air" ref={haze} aria-hidden="true" />
+              <canvas className="air" key={`air${take}`} ref={haze} aria-hidden="true" />
               <div className="hero-grade" aria-hidden="true" />
               <div className="hero-words" ref={words}>
                 <h1>{profile.headline}</h1>

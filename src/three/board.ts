@@ -37,7 +37,8 @@ export type Point = [number, number];
 /** travel: drawn while the camera flies to this stop. The others are drawn after it has arrived. */
 export type Thread = { a: Point; b: Point; sag: number; w: number; level: "deep" | "under" | "over"; stop: number; travel: boolean };
 
-export function buildBoard(img: Images, days: Activity) {
+/** `breathe` is called between the areas, so the page can answer a scroll in the middle of the work. */
+export async function buildBoard(img: Images, days: Activity, breathe: () => Promise<void>) {
   const items: Item[] = [], pins: Pin[] = [], threads: Thread[] = [];
   let stop = 0;
 
@@ -155,6 +156,7 @@ export function buildBoard(img: Images, days: Activity) {
   tie(s, st, 0.05);
 
   // ================= PROJECT 1 (left) =================
+  await breathe();
   stop = 1;
   title(130, 1440, p1.title, 1180, p1.summary, 1180);
   print(130, 1740, 1180, 720, -1.2, shot(p1, 0), { caption: caption(p1), slug: p1.slug });
@@ -169,6 +171,7 @@ export function buildBoard(img: Images, days: Activity) {
   go(sIn, p1In);
 
   // ================= PROJECT 2 (top left) =================
+  await breathe();
   stop = 2;
   title(1210, 110, p2.title, 1130, p2.summary, 1130);
   report(p2, 130, 130, 560, -1.4);
@@ -186,6 +189,7 @@ export function buildBoard(img: Images, days: Activity) {
   go(p1Out, p2In);
 
   // ================= PROJECT 3 (top middle) =================
+  await breathe();
   stop = 3;
   title(2530, 110, p3.title, 1500, p3.summary, 1500);
   report(p3, 2550, 420, 520, -1.2);
@@ -211,6 +215,7 @@ export function buildBoard(img: Images, days: Activity) {
   go(p2Out, p3In, 0.01);
 
   // ================= SKILLS (top right) =================
+  await breathe();
   stop = 4;
   title(4930, 110, "What he\nworks with", 640);
   sheet(4940, 520, 620, -1.8, [{ t: "Front end", size: 50, lh: 1, font: MARKER }, { t: "", size: 296, lh: 1 }, pen(skills.frontend.join(", "), 62, 0.95)], {
@@ -267,6 +272,7 @@ export function buildBoard(img: Images, days: Activity) {
   go(p3Out, k, 0.01);
 
   // ================= HISTORY (right) =================
+  await breathe();
   stop = 5;
   title(4930, 1460, "Where he’s been", 1300);
   add("print", 4940, 1680, 1400, 840, -0.8, (c) => {
@@ -297,6 +303,7 @@ export function buildBoard(img: Images, days: Activity) {
   tie(ec, eh, 0.06);
 
   // ================= THE RECORD (bottom middle) =================
+  await breathe();
   stop = 6;
   title(2530, 2790, "Caught on record", 1300);
   const cells = days.levels, cols = Math.ceil(cells.length / 7);
@@ -359,6 +366,7 @@ export function buildBoard(img: Images, days: Activity) {
   const f1 = pin(5000, 3066), f2 = pin(6150, 3078);
 
   // ================= THE WHOLE WALL: every thread leads back to him =================
+  await breathe();
   stop = 7;
   go(g1, sBack);
   tie(c2, c1, 0.08);

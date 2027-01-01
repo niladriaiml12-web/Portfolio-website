@@ -14,6 +14,7 @@ export type Scene = {
 };
 
 const U = 0.01; // board pixels to 3D units
+const LOWEST = 0.75; // never fewer drawn pixels per screen pixel than this
 const LAYER = { title: 0.02, print: 0.06, paper: 0.2, note: 0.24 };
 const LEVEL = { deep: 0.045, under: 0.14, over: 0.36 };
 // Soft shadows with four fixed samples. The library's own version turns its samples at random for every pixel,
@@ -24,22 +25,45 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 );
 
 const nextTurn = () => new Promise((r) => setTimeout(r));
+/** Lets the page breathe while the wall is being built: stops for a moment whenever the work has taken this many milliseconds. */
+const breather = (ms: number) => {
+  let from = performance.now();
+  return async () => {
+    if (performance.now() - from < ms) return;
+    await nextTurn();
+    from = performance.now();
+  };
+};
 
 const loadImage = (src: string) =>
-  new Promise<[string, HTMLImageElement | undefined]>((done) => {
-    const im = new Image();
-    im.onload = () => done([src, im]);
-    im.onerror = () => done([src, undefined]);
-    im.src = src;
+  new Promise<[string, HTMLImageElement | undefined]>((resolve) => {
+    const done = (im?: HTMLImageElement) => (clearTimeout(wait), resolve([src, im]));
+    const ask = (url: string, failed: () => void) => {
+      const im = new Image();
+      im.src = url;
+      // decode() unpacks the picture in the background, so drawing it later doesn't stop the page
+      im.decode().then(() => done(im), failed);
+    };
+    // no answer, or a broken one: ask once more, so one stuck download can't hold the whole wall back
+    let asked = false;
+    const again = () => {
+      if (asked) return;
+      asked = true;
+      ask(`${src}?again`, () => done());
+    };
+    const wait = setTimeout(again, 5000);
+    ask(src, again);
   });
 
-export async function createScene(canvas: HTMLCanvasElement, days: Activity, isDead: () => boolean): Promise<Scene | null> {
+export async function createScene(canvas: HTMLCanvasElement, activity: Promise<Activity>, isDead: () => boolean): Promise<Scene | null> {
   const small = Math.min(innerWidth, innerHeight) < 600;
   const fonts = ['500 20px "Barlow Semi Condensed"', '600 20px "Barlow Semi Condensed"', '700 20px "Barlow Semi Condensed"', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '400 20px "Reenie Beanie"', '400 20px "Permanent Marker"'];
   const files = ["/textures/paper.jpg", "/textures/felt.jpg", "/textures/concrete.jpg", ...["front", "mountain", "river", "side", "quarter", "hackolution"].map((n) => `/wall/${n}.jpg`), ...projects.slice(0, 3).flatMap((p) => p.photos.slice(0, 3).map((f) => `/projects/${p.slug}/${f.file}`))];
-  const [loaded] = await Promise.all([Promise.all(files.map(loadImage)), Promise.all(fonts.map((f) => document.fonts.load(f)))]);
+  const [loaded, days] = await Promise.all([Promise.all(files.map(loadImage)), activity, Promise.all(fonts.map((f) => document.fonts.load(f)))]);
   if (isDead()) return null;
   const images = new Map(loaded);
+  const breathe = breather(7);
+  await nextTurn();
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.shadowMap.enabled = true;
@@ -95,7 +119,14 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
     mesh(new THREE.BoxGeometry(w, h, 0.9), metal, x, y, -0.1, true);
 
   // ---- papers, prints, notes and titles ----
-  const { items, pins, threads } = buildBoard({ paper: images.get("/textures/paper.jpg")!, get: (k) => images.get(k) }, days);
+  for (const t of trash) if (t instanceof THREE.Texture) {
+    await breathe();
+    if (isDead()) return void cleanup(), null;
+    renderer.initTexture(t);
+  }
+  await nextTurn();
+  const { items, pins, threads } = await buildBoard({ paper: images.get("/textures/paper.jpg")!, get: (k) => images.get(k) }, days, breathe);
+  if (isDead()) return void cleanup(), null;
   const res = small ? 0.72 : 1.12;
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const texture = (it: Item, scale: number) => {
@@ -135,10 +166,8 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
     const o = mesh(sheetGeometry(it.w * U, it.h * U, it.curl), lambert({ map, transparent: flat, side: THREE.DoubleSide, depthWrite: !flat }), (it.x + it.w / 2) * U, -(it.y + it.h / 2) * U, 0, !flat);
     // the two bottom corners go up together with the record, so the last pull back shows a full wall
     cards.push({ o, it, z: LAYER[it.layer] + it.lift, at: landing(it.stop), now: -1, spin: (n % 2 ? 1 : -1) * (0.25 + (n % 5) * 0.06) });
-    if (n % 6 === 5) {
-      await nextTurn();
-      if (isDead()) return void cleanup(), null;
-    }
+    await breathe();
+    if (isDead()) return void cleanup(), null;
   }
   const clickable = cards.filter((c) => c.it.slug).map((c) => ((c.o.userData.slug = c.it.slug), c.o));
 
@@ -156,7 +185,7 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
   twist.wrapS = twist.wrapT = THREE.RepeatWrapping;
   const threadMat = lambert({ map: twist, emissive: "#ff0a16", emissiveIntensity: 0.22 });
   const nth: Record<number, number> = {};
-  const lines = threads.map((t: Thread) => {
+  const string = (t: Thread) => {
     const [ax, ay] = t.a, [bx, by] = t.b, len = Math.hypot(bx - ax, by - ay) * U, z = LEVEL[t.level];
     const curve = new THREE.QuadraticBezierCurve3(
       new THREE.Vector3(ax * U, -ay * U, z),
@@ -176,7 +205,12 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
       to = from + 0.34;
     }
     return { o, curve, seg, ring, from, to, now: -1 };
-  });
+  };
+  const lines: ReturnType<typeof string>[] = [];
+  for (const t of threads) {
+    lines.push(string(t));
+    await breathe();
+  }
 
   // ---- pins ----
   const tint = { red: "#e50914", white: "#e6e6e0", gold: "#d9a72c" };
@@ -245,14 +279,16 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
   scene.add(motes);
 
   // ---- drawing one frame ----
-  let aspect = 1, phone = false, time = 0, px = 0, py = 0, slow = 0, seen = 0, lastS = -1, lastX = 0, lastY = 0, still = 0;
+  let aspect = 1, phone = false, high = 0, wide = 0, sharp = 0, time = 0, px = 0, py = 0, seen = 0, before = 0, was = 0, wait = 0, lastT = 0, lastS = -1, lastX = 0, lastY = 0, still = 0;
+  const gaps: number[] = [];
   const resize = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
+    // phones report a new size every time their address bar hides. The wall itself didn't change then, so don't rebuild it
+    if (!w || !h || (w === wide && h === high && ratio === sharp)) return;
+    [wide, high, sharp] = [w, h, ratio];
     aspect = w / h;
     phone = aspect < 0.85;
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
+    renderer.setDrawingBufferSize(w, h, ratio);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
   };
@@ -260,19 +296,26 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
 
   const frame: Scene["frame"] = (s, dt, pointer) => {
     time += dt / 1000;
-    // if this computer is too slow for the full sharpness, lower it once or twice
-    if (s > 1.1 && dt < 90 && ++seen > 30) {
-      slow = slow * 0.96 + dt * 0.04;
-      if (slow > 22 && seen > 140 && ratio > 0.8) { ratio = Math.max(0.8, ratio * 0.8); seen = 0; slow = 0; resize(); }
-    }
     const follow = 1 - Math.exp(-dt / 220);
     px += (pointer.x - px) * follow;
     py += (pointer.y - py) * follow;
     const calm = Math.abs(s - lastS) + Math.abs(px - lastX) + Math.abs(py - lastY) < 0.00004;
     if (!calm || still < 3) key.shadow.needsUpdate = true; // nothing moves: the shadows can stay as they are
     still = calm ? still + 1 : 0;
-    [lastS, lastX, lastY] = [s, px, py];
-    const v = viewAt(s, aspect, phone, canvas.clientHeight);
+    // too slow for the full sharpness: draw fewer pixels, step by step, each after about half a second of slow movement.
+    // where that doesn't help, something else is slow, so the sharpness comes back
+    const t = performance.now(), gap = t - lastT;
+    lastT = t;
+    if (!calm && s > 1.1 && gap < 1000 && ++seen > 0) gaps.push(gap);
+    if (gaps.length === 24) {
+      const now = gaps.sort((a, b) => a - b).slice(0, 21).reduce((a, b) => a + b) / 21; // without the three longest, which are accidents
+      if (before && now > before * 0.9) { ratio = was; resize(); before = 0; wait = 12; }
+      else if (now > 20 && ratio > LOWEST && --wait < 0) { before = now; was = ratio; ratio = Math.max(LOWEST, ratio * (now > 40 ? 0.6 : 0.8)); resize(); }
+      else before = 0;
+      gaps.length = 0;
+      seen = -3; // the first pictures after a change don't count
+    }
+    const v = viewAt(s, aspect, phone, high);
     rig.rotation.set(THREE.MathUtils.degToRad(-v.rx + py * 2.4), THREE.MathUtils.degToRad(v.ry + px * 3.4), 0);
     world.position.set(-v.x, -v.y, 0);
     camera.position.set(0, 0, v.dist);
@@ -352,13 +395,33 @@ export async function createScene(canvas: HTMLCanvasElement, days: Activity, isD
     trash.forEach((x) => x.dispose());
     renderer.dispose();
   }
-  await renderer.compileAsync(scene, camera);
-  if (isDead()) return cleanup(), null;
-  // draw the first and the last view once, hidden behind the video, so the first scroll doesn't stutter
-  for (const s of [14, 0.5]) {
-    frame(s, 16, { x: 0, y: 0 });
-    await nextTurn();
+  const shaders: Promise<unknown>[] = [];
+  for (const o of [...world.children, motes]) {
+    shaders.push(renderer.compileAsync(o, camera, scene));
+    await breathe();
+    if (isDead()) return cleanup(), null;
   }
+  await Promise.all(shaders);
   if (isDead()) return cleanup(), null;
+  // draw the wall once, hidden behind the video, so the first scroll doesn't stutter. A few things at a time
+  const all = [...cards.map((c) => c.o), ...lines.map((l) => l.o)];
+  all.forEach((o) => o.layers.set(1));
+  for (let i = 0; i < all.length; i += 5) {
+    const few = all.slice(i, i + 5);
+    few.forEach((o) => o.layers.set(0));
+    frame(14, 16, { x: 0, y: 0 });
+    few.forEach((o) => o.layers.set(1));
+    await nextTurn();
+    if (isDead()) return cleanup(), null;
+  }
+  all.forEach((o) => o.layers.set(0));
+  frame(0.5, 16, { x: 0, y: 0 });
+  // the graphics chip works behind: keep the loading text until it has really drawn all this, at most three seconds
+  const gl = renderer.getContext() as WebGL2RenderingContext, done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  for (let i = 0; done && i < 150 && gl.clientWaitSync(done, 0, 0) === gl.TIMEOUT_EXPIRED; i++) await new Promise((r) => setTimeout(r, 20));
+  gl.deleteSync(done);
+  if (isDead()) return cleanup(), null;
+  
   return { frame, resize, pick, dispose: cleanup };
 }

@@ -125,7 +125,7 @@ export function createAir(canvas: HTMLCanvasElement): Air | null {
   if (!gl) return null;
   const small = Math.min(innerWidth, innerHeight) < 600, count = small ? 110 : 260;
 
-  const program = (vertex: string, fragment: string) => {
+  const build = (vertex: string, fragment: string) => {
     const p = gl.createProgram()!;
     for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
       const s = gl.createShader(type)!;
@@ -134,17 +134,29 @@ export function createAir(canvas: HTMLCanvasElement): Air | null {
       gl.attachShader(p, s);
     }
     gl.linkProgram(p);
+    return p;
+  };
+  // the graphics driver prepares these in the background. Asking for the result too early would stop the page until it is done
+  const parts = [build(FULL, SMOKE), build(FULL, AIR), build(DUST_POINT, DUST)], parallel = gl.getExtension("KHR_parallel_shader_compile");
+  let waits = 0, state: "wait" | "ready" | "off" = "wait";
+  const program = (p: WebGLProgram) => {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "The air could not be drawn");
     const at = (name: string) => gl.getUniformLocation(p, name);
     return { p, time: at("time"), dive: at("dive"), aspect: at("aspect"), mouse: at("mouse"), look: at("look"), px: at("px"), strength: at("strength") };
   };
   let smoke: ReturnType<typeof program>, air: typeof smoke, dust: typeof smoke;
-  try {
-    [smoke, air, dust] = [program(FULL, SMOKE), program(FULL, AIR), program(DUST_POINT, DUST)];
-  } catch (e) {
-    console.error(e);
-    return null; // the video looks fine on its own
-  }
+  const isReady = () => {
+    if (state !== "wait") return state === "ready";
+    if (parallel ? !parts.every((p) => gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR)) : ++waits < 30) return false;
+    try {
+      [smoke, air, dust] = parts.map(program);
+      state = "ready";
+    } catch (e) {
+      if (!gl.isContextLost()) console.error(e);
+      state = "off"; // the video looks fine on its own
+    }
+    return state === "ready";
+  };
 
   const empty = gl.createVertexArray(), motes = gl.createVertexArray(), buffer = gl.createBuffer();
   gl.bindVertexArray(motes);
@@ -161,8 +173,10 @@ export function createAir(canvas: HTMLCanvasElement): Air | null {
   let w = 0, h = 0, sw = 0, sh = 0, ratio = 1, time = 20, mx = 0, my = 0;
   const resize = () => {
     ratio = Math.min(devicePixelRatio, small ? 1.5 : 1.25);
-    w = canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
-    h = canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    const nw = Math.max(1, Math.round(canvas.clientWidth * ratio)), nh = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    if (nw === w && nh === h) return; // a phone's address bar moved, nothing else
+    w = canvas.width = nw;
+    h = canvas.height = nh;
     sh = 160;
     sw = Math.max(1, Math.round((sh * w) / h));
     gl.bindTexture(gl.TEXTURE_2D, picture);
@@ -173,6 +187,7 @@ export function createAir(canvas: HTMLCanvasElement): Air | null {
   resize();
 
   const frame: Air["frame"] = (dt, dive, pointer) => {
+    if (!isReady()) return;
     time += dt / 1000;
     const k = 1 - Math.exp(-dt / 350);
     mx += (pointer.x - mx) * k;
@@ -207,7 +222,7 @@ export function createAir(canvas: HTMLCanvasElement): Air | null {
   };
 
   const dispose = () => {
-    [smoke, air, dust].forEach((g) => gl.deleteProgram(g.p));
+    parts.forEach((p) => gl.deleteProgram(p));
     gl.deleteBuffer(buffer);
     gl.deleteTexture(picture);
     gl.deleteFramebuffer(target);
