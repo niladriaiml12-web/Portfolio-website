@@ -143,9 +143,9 @@ export function buildBoard(img: Images, days: Activity) {
 
   // ================= THE SUSPECT (middle) =================
   title(2530, 1440, "The suspect", 1150);
-  print(2510, 1830, 440, 498, -3, photo("/wall/profR.jpg"), { curl: 0.02 });
-  print(3400, 1840, 440, 498, 2.6, photo("/wall/profL.jpg"), { curl: 0.02 });
-  print(2860, 1690, 620, 718, 0.6, photo("/wall/front.jpg"), { caption: `${profile.name}, front view`, capX: 30, curl: 0.03, lift: 0.07 });
+  print(2510, 1830, 440, 498, -3, photo("/wall/mountain.jpg"), { curl: 0.02 });
+  print(3400, 1840, 440, 498, 2.6, photo("/wall/front.jpg"), { curl: 0.02 });
+  print(2860, 1690, 620, 718, 0.6, photo("/wall/river.jpg"), { caption: `${profile.name}, caught smiling`, capX: 30, curl: 0.03, lift: 0.07 });
   sheet(3900, 1450, 760, 1.2, [...h3("Statement of the suspect"), ...profile.statement.map((t, i) => p(t, i ? 20 : 0)), pen(profile.name, 84, 1, 34)]);
   note(3990, 2290, 300, 270, -4, "AI/ML and web. Works both sides.");
   note(4340, 2330, 290, 250, 3, "Ask him about the prizes", "red");

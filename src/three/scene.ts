@@ -36,7 +36,7 @@ const loadImage = (src: string) =>
 export async function createScene(canvas: HTMLCanvasElement, days: Activity, isDead: () => boolean): Promise<Scene | null> {
   const small = Math.min(innerWidth, innerHeight) < 600;
   const fonts = ['500 20px "Barlow Semi Condensed"', '600 20px "Barlow Semi Condensed"', '700 20px "Barlow Semi Condensed"', '400 20px "Courier Prime"', '700 20px "Courier Prime"', '400 20px "Reenie Beanie"', '400 20px "Permanent Marker"'];
-  const files = ["/textures/paper.jpg", "/textures/felt.jpg", "/textures/concrete.jpg", ...["front", "profL", "profR", "side", "quarter", "hackolution"].map((n) => `/wall/${n}.jpg`), ...projects.slice(0, 3).flatMap((p) => p.photos.slice(0, 3).map((f) => `/projects/${p.slug}/${f.file}`))];
+  const files = ["/textures/paper.jpg", "/textures/felt.jpg", "/textures/concrete.jpg", ...["front", "mountain", "river", "side", "quarter", "hackolution"].map((n) => `/wall/${n}.jpg`), ...projects.slice(0, 3).flatMap((p) => p.photos.slice(0, 3).map((f) => `/projects/${p.slug}/${f.file}`))];
   const [loaded] = await Promise.all([Promise.all(files.map(loadImage)), Promise.all(fonts.map((f) => document.fonts.load(f)))]);
   if (isDead()) return null;
   const images = new Map(loaded);
