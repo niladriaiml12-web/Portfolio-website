@@ -60,9 +60,9 @@ button,input,textarea{font:inherit;color:inherit}
 .wall,.grade,.loading{display:none}
 .hero{position:relative;min-height:100svh;overflow:hidden;display:flex;align-items:flex-end;background:var(--black)}
 .media{position:absolute;inset:0;transform-origin:50% 66%}
-.media video,.media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.1) saturate(.72)}
-.media img{opacity:0}
-.media img:not([src]){display:none}
+.media canvas,.media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:contrast(1.1) saturate(.72)}
+.media{pointer-events:none}.media canvas,.media .still{opacity:0}
+.media .still:not([src]){display:none}
 .air{display:none;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .film .air{display:block}
 .hero-grade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 44% 95% at 106% 42%,#c8060f52,transparent 72%),radial-gradient(ellipse 42% 90% at -8% 74%,#1246604a,transparent 72%),linear-gradient(90deg,#050404e6,#05040499 24%,transparent 46%),linear-gradient(#050404b0,transparent 14%,transparent 66%,#050404d9)}
@@ -70,9 +70,6 @@ button,input,textarea{font:inherit;color:inherit}
 .hero h1{font:700 clamp(46px,min(4.8vw,9.6svh),110px)/.93 var(--din);letter-spacing:-.02em;max-width:6.6em;text-wrap:balance}
 .hero-words p{font-size:clamp(19px,1.36vw,28px);line-height:1.4;color:var(--soft);max-width:19em;margin:22px 0 28px}
 .hero .btn{font-size:clamp(20px,1.3vw,25px);padding:.75em 1.1em}
-.pause{position:absolute;right:var(--side);bottom:clamp(32px,6svh,64px);width:46px;height:46px;display:grid;place-items:center;border:0;border-radius:50%;background:#1d1b1bb3;cursor:pointer}
-.pause:hover{background:#3a3737cc}
-html:not(.film) .pause{display:none}
 .stops{max-width:1000px;margin:0 auto;padding:40px 20px 80px}
 .stop{padding:56px 0;border-top:2px solid #7d050b;scroll-margin-top:80px}
 .stop h2{font:700 clamp(40px,6vw,72px)/1 var(--din);letter-spacing:-.018em;margin-bottom:18px}
@@ -94,7 +91,7 @@ html:not(.film) .pause{display:none}
 .film .loading{display:block;position:absolute;left:0;right:0;top:48%;text-align:center;color:var(--soft)}
 .film .hero{position:absolute;inset:0;min-height:0;height:100vh;height:100svh;background:none;overflow:visible}
 .film .media,.film .hero-grade{bottom:auto;height:100vh;height:100lvh}
-.film .media,.film .media img{will-change:transform,opacity}
+.film .media,.film .media .still{will-change:transform,opacity}
 .film .phone,.film .statement{will-change:transform}
 .film .plain-only{display:none}
 .film .stops{position:absolute;inset:0 0 auto;height:100vh;height:100svh;max-width:none;padding:0;margin:0;pointer-events:none}
@@ -246,11 +243,10 @@ html:not(.film) .pause{display:none}
 /* tall screens: the picture is in the upper half, the words are below it. Same rule as in three/scene.ts */
 @media (max-aspect-ratio:85/100){
   .film .media,.media{height:62svh;bottom:auto}
-  .media video,.media img{object-position:48% 0}
+  .media canvas,.media img{object-position:48% 0}
   .film .hero-grade,.hero-grade{background:linear-gradient(#050404b0,transparent 12%,transparent 40svh,#070606 60svh)}
   .hero h1{font-size:clamp(42px,11.6vw,84px)}
   .hero-words p{margin:14px 0 20px}
-  .pause{bottom:auto;top:76px;right:14px}
   .film .stop{display:block;padding:70px 20px 26px;background:linear-gradient(transparent,#070606 64px)}
   .film .stop .words{position:static;width:auto;height:auto;clip-path:none;overflow:visible}
   .film .stop h2{font-size:clamp(38px,10.5vw,76px);margin-bottom:10px}
@@ -263,3 +259,9 @@ html:not(.film) .pause{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.bar{display:none}.desk,.sheet{background:#fff!important;box-shadow:none;color:#000}}
+/* a phone held sideways: the headline has to stay below the menu */
+@media (max-height:480px) and (min-aspect-ratio:1/1){
+  .hero-words h1{font-size:34px}
+  .hero-words p{font-size:17px;max-width:15em;margin:10px 0 14px}
+  .hero-words{padding-bottom:20px}
+}

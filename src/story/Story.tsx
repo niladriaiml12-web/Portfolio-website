@@ -14,6 +14,7 @@ import { Nav } from "@/ui/Nav";
 import { Shot } from "@/ui/Shot";
 import { createAir } from "./air";
 import { film } from "./film";
+import { playReel } from "./reel";
 import { ANCHORS, ARRIVE, clamp, DESK, DIVE, ease, LEAVE, STORY_SCREENS } from "./timeline";
 
 const NAV_OF_STOP = ["suspect", "projects", "projects", "projects", "skills", "history", "history", ""];
@@ -21,12 +22,11 @@ const isFilm = () => document.documentElement.classList.contains("film");
 
 export function Story({ days }: { days: Activity }) {
   const root = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
-  const hero = useRef<HTMLElement>(null), media = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), still = useRef<HTMLImageElement>(null), words = useRef<HTMLDivElement>(null), haze = useRef<HTMLCanvasElement>(null);
+  const hero = useRef<HTMLElement>(null), media = useRef<HTMLDivElement>(null), frames = useRef<HTMLCanvasElement>(null), still = useRef<HTMLImageElement>(null), words = useRef<HTMLDivElement>(null), haze = useRef<HTMLCanvasElement>(null);
+  const heroSeen = useRef(true);
   const [live, setLive] = useState(days);
   const [active, setActive] = useState("");
   const [ready, setReady] = useState(false);
-  const [playing, setPlaying] = useState(true);
-  const wantPlay = useRef(true);
   const router = useRouter();
 
   const goTo = useCallback((id: string, smooth = true) => {
@@ -41,18 +41,8 @@ export function Story({ days }: { days: Activity }) {
     goTo(id);
   };
 
-  // pick a video that fits this screen
-  useEffect(() => {
-    const v = video.current!;
-    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (saveData || !isFilm()) return; // the still picture stays
-    v.src = innerWidth * Math.min(devicePixelRatio, 2) >= 1600 ? "/video/intro-1440.mp4" : "/video/intro-1080.mp4";
-    v.play().catch((e: Error) => {
-      if (e.name !== "NotAllowedError") return;
-      wantPlay.current = false; // this browser only plays after a click on the play button
-      setPlaying(false);
-    });
-  }, []);
+  // the opening video plays for everyone, also where the 3D wall is off
+  useEffect(() => playReel(frames.current!, () => (isFilm() ? heroSeen.current && !film.paused : scrollY < innerHeight)), []);
 
   useEffect(() => {
     if (!isFilm()) return;
@@ -95,7 +85,6 @@ export function Story({ days }: { days: Activity }) {
       // opening video: the words leave first, then the camera dives into the photo
       const h = ease((s - DIVE[0]) / (DIVE[1] - DIVE[0])), show = h < 1;
       if (show || heroOn) {
-        const v = video.current!;
         hero.current!.style.visibility = show ? "" : "hidden";
         hero.current!.style.opacity = String(0.999 - 0.999 * ease((h - 0.5) / 0.5));
         media.current!.style.transform = `scale(${1 + h * 1.5})`;
@@ -103,9 +92,8 @@ export function Story({ days }: { days: Activity }) {
         words.current!.style.transform = `translateY(${-clamp(s / 0.5) * 60}px)`;
         words.current!.style.pointerEvents = s > 0.3 ? "none" : "";
         still.current!.style.opacity = String(0.01 + clamp((h - 0.02) * 6) * 0.99); // never fully off, so it is ready when the zoom starts
-        const run = show && wantPlay.current && !film.paused;
-        if (v.src && run === v.paused) run ? v.play().catch(() => {}) : v.pause();
-        if (show) air?.frame(dt, h, pointer, wantPlay.current);
+        heroSeen.current = show && (h < 0.2 || !still.current!.src); // from there on the sharp still covers it
+        if (show) air?.frame(dt, h, pointer);
         heroOn = show;
       }
       // the words of each stop
@@ -172,13 +160,6 @@ export function Story({ days }: { days: Activity }) {
     };
   }, [days, goTo, router]);
 
-  const toggle = () => {
-    const v = video.current!;
-    const on = (wantPlay.current = !wantPlay.current);
-    setPlaying(on);
-    if (v.src) on ? v.play().catch(() => {}) : v.pause();
-  };
-
   return (
     <>
       <Nav active={active} follow={follow} />
@@ -191,9 +172,10 @@ export function Story({ days }: { days: Activity }) {
 
             <section className="hero" ref={hero}>
               <div className="media" ref={media}>
-                <video ref={video} poster="/video/poster.jpg" muted loop playsInline preload="auto" aria-label={`${profile.name} holding a name board in a police line-up`} />
+                <img src="/video/poster.jpg" alt={`${profile.name} holding a name board in a police line-up`} />
+                <canvas className="frames" ref={frames} aria-hidden="true" />
                 {/* a sharper still for the zoom. It loads after everything else */}
-                <img ref={still} alt="" />
+                <img className="still" ref={still} alt="" />
               </div>
               <canvas className="air" ref={haze} aria-hidden="true" />
               <div className="hero-grade" aria-hidden="true" />
@@ -205,9 +187,6 @@ export function Story({ days }: { days: Activity }) {
                   <Link className="btn ghost" href="/resume">Quick version</Link>
                 </div>
               </div>
-              <button type="button" className="pause" onClick={toggle} aria-label={playing ? "Pause the video" : "Play the video"}>
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d={playing ? "M3 2h4v12H3zM9 2h4v12H9z" : "M4 2l10 6-10 6z"} /></svg>
-              </button>
             </section>
 
             <div className="stops">

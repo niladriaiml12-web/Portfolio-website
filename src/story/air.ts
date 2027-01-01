@@ -9,8 +9,8 @@ const LOOK = {
 };
 
 export type Air = {
-  /** `dive` goes from 0 to 1 while the camera flies into the photo. With `running` off, everything stands still. */
-  frame: (dt: number, dive: number, pointer: { x: number; y: number }, running: boolean) => void;
+  /** `dive` goes from 0 to 1 while the camera flies into the photo. */
+  frame: (dt: number, dive: number, pointer: { x: number; y: number }) => void;
   resize: () => void;
   dispose: () => void;
 };
@@ -172,8 +172,8 @@ export function createAir(canvas: HTMLCanvasElement): Air | null {
   };
   resize();
 
-  const frame: Air["frame"] = (dt, dive, pointer, running) => {
-    if (running) time += dt / 1000;
+  const frame: Air["frame"] = (dt, dive, pointer) => {
+    time += dt / 1000;
     const k = 1 - Math.exp(-dt / 350);
     mx += (pointer.x - mx) * k;
     my += (pointer.y - my) * k;
